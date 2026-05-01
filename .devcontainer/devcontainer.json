@@ -1,0 +1,40 @@
+{
+    "name": "work-projections",
+    "build": {
+        "dockerfile": "Dockerfile",
+        "args": {
+            "TZ": "${localEnv:TZ:Europe/Paris}",
+            "GIT_DELTA_VERSION": "0.18.2"
+        }
+    },
+    "remoteUser": "node",
+    // Git: ~/.gitconfig bind-mounted read-only so user identity carries over without
+    // rebuilding. SSH agent forwarded via Docker Desktop's magic socket on macOS.
+    // gh: GH_TOKEN injected at `devpod up` time by push-credentials.sh via
+    // `--workspace-env-file <(gh auth token | sed 's/^/GH_TOKEN=/')`. Host token (macOS
+    // Keychain when gh uses keyring storage) is piped via process substitution and never
+    // lands on disk. ~/.config/gh bind-mounted read-only as a fallback for direct
+    // `devpod up` calls. Manage host auth with `gh auth login`; rerun `just ws up` to
+    // refresh the in-container token.
+    // node_modules masked with a named volume so host (macOS) installs don't poison the
+    // Linux container with darwin-arm64 native deps (esbuild, @swc/core, sharp).
+    // Bun install cache shared across rebuilds for speed.
+    "mounts": [
+        "source=work-projections-bashhistory-${devcontainerId},target=/commandhistory,type=volume",
+        "source=work-projections-claude-config-${devcontainerId},target=/home/node/.claude,type=volume",
+        "source=work-projections-bun-cache,target=/home/node/.bun/install/cache,type=volume",
+        "source=work-projections-node-modules-${devcontainerId},target=/workspace/node_modules,type=volume",
+        "source=${localEnv:HOME}/.gitconfig,target=/home/node/.gitconfig,type=bind,readonly",
+        "source=${localEnv:HOME}/.config/gh,target=/home/node/.config/gh,type=bind,readonly",
+        "source=/run/host-services/ssh-auth.sock,target=/ssh-agent,type=bind"
+    ],
+    "containerEnv": {
+        "NODE_OPTIONS": "--max-old-space-size=4096",
+        "CLAUDE_CONFIG_DIR": "/home/node/.claude",
+        "TERM": "xterm-256color",
+        "SSH_AUTH_SOCK": "/ssh-agent"
+    },
+    "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind,consistency=delegated",
+    "workspaceFolder": "/workspace",
+    "postCreateCommand": "sudo chown -R node:node /workspace/node_modules && echo '{\"hasCompletedOnboarding\":true,\"projects\":{\"/workspace\":{\"hasTrustDialogAccepted\":true,\"hasCompletedProjectOnboarding\":true}}}' > /home/node/.claude.json && echo '{\"hasCompletedOnboarding\":true,\"projects\":{\"/workspace\":{\"hasTrustDialogAccepted\":true,\"hasCompletedProjectOnboarding\":true}}}' > /home/node/.claude/.claude.json && cp /usr/local/share/claude/CLAUDE.md /home/node/.claude/CLAUDE.md"
+}

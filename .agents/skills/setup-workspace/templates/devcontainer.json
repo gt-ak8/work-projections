@@ -1,0 +1,42 @@
+{
+    "name": "<project-name>",
+    "build": {
+        "dockerfile": "Dockerfile",
+        "args": {
+            "TZ": "${localEnv:TZ:Europe/Paris}",
+            "GIT_DELTA_VERSION": "0.18.2"
+        }
+    },
+    "features": {
+        "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {}
+    },
+    "runArgs": [
+        "--cap-add=NET_ADMIN",
+        "--cap-add=NET_RAW"
+    ],
+    "remoteUser": "node",
+    // Git: ~/.gitconfig bind-mounted read-only so user identity carries over without
+    // rebuilding. SSH agent forwarded via Docker Desktop's magic socket on macOS.
+    // gh: GH_TOKEN injected at `devpod up` time by push-credentials.sh via
+    // `--workspace-env-file <(gh auth token | sed 's/^/GH_TOKEN=/')`. Host token (macOS
+    // Keychain when gh uses keyring storage) is piped via process substitution and never
+    // lands on disk. Manage host auth with `gh auth login`; rerun `just ws up` to refresh.
+    "mounts": [
+        "source=<project>-bashhistory-${devcontainerId},target=/commandhistory,type=volume",
+        "source=<project>-claude-config-${devcontainerId},target=/home/node/.claude,type=volume",
+        "source=${localEnv:HOME}/.gitconfig,target=/home/node/.gitconfig,type=bind,readonly",
+        "source=/run/host-services/ssh-auth.sock,target=/ssh-agent,type=bind"
+    ],
+    "containerEnv": {
+        "NODE_OPTIONS": "--max-old-space-size=4096",
+        "CLAUDE_CONFIG_DIR": "/home/node/.claude",
+        "TESTCONTAINERS_HOST_OVERRIDE": "host.docker.internal",
+        "TERM": "xterm-256color",
+        "SSH_AUTH_SOCK": "/ssh-agent"
+    },
+    "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind,consistency=delegated",
+    "workspaceFolder": "/workspace",
+    "postCreateCommand": "echo '{\"hasCompletedOnboarding\":true,\"projects\":{\"/workspace\":{\"hasTrustDialogAccepted\":true,\"hasCompletedProjectOnboarding\":true}}}' > /home/node/.claude.json && echo '{\"hasCompletedOnboarding\":true,\"projects\":{\"/workspace\":{\"hasTrustDialogAccepted\":true,\"hasCompletedProjectOnboarding\":true}}}' > /home/node/.claude/.claude.json && cp /usr/local/share/claude/CLAUDE.md /home/node/.claude/CLAUDE.md",
+    "postStartCommand": "sudo /usr/local/bin/init-firewall.sh",
+    "waitFor": "postStartCommand"
+}
