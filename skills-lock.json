@@ -41,7 +41,7 @@
       "source": "git@github.com:akur8-tech/ai-transformation.git",
       "sourceType": "git",
       "skillPath": "contributions/skills/setup-workspace/SKILL.md",
-      "computedHash": "50c832bfb43ee89935d8d20df286c6be9dab0bfc148edfb32ec893051b9da550"
+      "computedHash": "e6778a54a40ad67b9c44f2a908f351e9a8d02c5a80846e02954c8971bfd2a26a"
     },
     "tdd": {
       "source": "mattpocock/skills",

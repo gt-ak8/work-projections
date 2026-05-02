@@ -1,3 +1,5 @@
 .env
 logs/
 worktrees/
+credentials.json
+claude.json

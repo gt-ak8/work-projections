@@ -1,6 +1,5 @@
 # Workspace lifecycle commands (devpod + on-disk clone).
-# Mounted as the `ws` module by the project root justfile:
-#     mod ws '.devcontainer/workspace.justfile'
+# Mounted as the `ws` module by the project root justfile.
 
 set working-directory := '..'
 
@@ -13,44 +12,59 @@ default:
 new name branch="":
     @./.devcontainer/new-devpod.sh {{ name }} {{ branch }}
 
-# Start (or restart) a workspace and push Claude creds. <name> resolves to $DEVPODS_ROOT/<name>; no <name> uses current folder
+# Start (or restart) a workspace and push Claude creds. <name> resolves to $DEVPODS_ROOT/<name> (or 'main'); no <name> uses cwd
 up name="":
     #!/usr/bin/env bash
     set -euo pipefail
     if [ -n "{{ name }}" ]; then
-        ./.devcontainer/push-credentials.sh "${DEVPODS_ROOT:-$HOME/dev/devpods}/{{ name }}"
+        WS_PATH=$(./.devcontainer/ws-resolve.sh resolve "{{ name }}")
+        ./.devcontainer/push-credentials.sh "$WS_PATH"
     else
         ./.devcontainer/push-credentials.sh
     fi
 
-# SSH into a workspace, landing in /workspace. <name> resolves to a devpod workspace; no <name> uses current folder
+# SSH into a workspace, landing in /workspace. Refreshes creds first. <name> resolves to a workspace (incl. 'main'); no <name> uses cwd
 ssh name="":
     #!/usr/bin/env bash
     set -euo pipefail
     if [ -n "{{ name }}" ]; then
-        WS="{{ name }}"
+        WS_PATH=$(./.devcontainer/ws-resolve.sh resolve "{{ name }}")
     else
-        WS=$(devpod list --output json | jq -r --arg pwd "$PWD" '.[] | select(.source.localFolder == $pwd) | .id' | head -1)
-        [ -n "$WS" ] || { echo "No devpod workspace found for $PWD. Run 'just ws up' first." >&2; exit 1; }
+        WS_PATH=$(./.devcontainer/ws-resolve.sh resolve)
     fi
+    ./.devcontainer/push-credentials.sh "$WS_PATH"
+    WS=$(devpod list --output json | jq -r --arg path "$WS_PATH" '.[] | select(.source.localFolder == $path) | .id' | head -1)
+    [ -n "$WS" ] || { echo "no devpod workspace for $WS_PATH" >&2; exit 1; }
     exec ssh -t "$WS.devpod" 'cd /workspace && exec $SHELL -l'
 
-# List workspaces backed by clones of this repo
+# List workspaces backed by clones of this repo (includes 'main' row when registered)
 list:
     @./.devcontainer/list-devpods.sh
 
-# Destroy a workspace (devpod + on-disk clone). Prompts for confirmation
+# Destroy a workspace (devpod + on-disk clone). Prompts for confirmation. 'main' is rejected
 remove name:
     @./.devcontainer/remove-devpod.sh {{ name }}
 
-# Create or resume a workspace and jump straight into a Claude session
-claude name branch="":
+# Record a path as the main workspace for this repo (defaults to repo top-level of cwd)
+set-main path="":
+    @./.devcontainer/ws-resolve.sh set-main {{ path }}
+
+# Create or resume a workspace and jump straight into a Claude session. No <name> uses cwd; 'main' targets the registered main clone
+claude name="" branch="":
     #!/usr/bin/env bash
     set -euo pipefail
     DEVPODS_DIR="${DEVPODS_ROOT:-$HOME/dev/devpods}"
-    if [ -d "$DEVPODS_DIR/{{ name }}" ]; then
-        ./.devcontainer/push-credentials.sh "$DEVPODS_DIR/{{ name }}"
-    else
-        ./.devcontainer/new-devpod.sh {{ name }} {{ branch }}
+    NAME="{{ name }}"
+    if [ -z "$NAME" ] || [ "$NAME" = "main" ]; then
+        WS_PATH=$(./.devcontainer/ws-resolve.sh resolve $NAME)
+        ./.devcontainer/push-credentials.sh "$WS_PATH"
+        WS=$(devpod list --output json | jq -r --arg path "$WS_PATH" '.[] | select(.source.localFolder == $path) | .id' | head -1)
+        [ -n "$WS" ] || { echo "no devpod workspace for $WS_PATH" >&2; exit 1; }
+        exec ssh -t "$WS.devpod" 'cd /workspace && exec $SHELL -lic claude'
     fi
-    exec ssh -t "{{ name }}.devpod" 'cd /workspace && exec $SHELL -lic claude'
+    if [ -d "$DEVPODS_DIR/$NAME" ]; then
+        ./.devcontainer/push-credentials.sh "$DEVPODS_DIR/$NAME"
+    else
+        ./.devcontainer/new-devpod.sh "$NAME" "{{ branch }}"
+    fi
+    exec ssh -t "$NAME.devpod" 'cd /workspace && exec $SHELL -lic claude'

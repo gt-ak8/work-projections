@@ -29,6 +29,13 @@ ENV PATH="/home/agent/.local/bin:$PATH"
 
 WORKDIR /home/agent
 
+# Make /home/agent writable by whatever host UID:GID Sandcastle runs as
+# (Docker provider passes --user $hostUid:$hostGid; on macOS that's typically 501/503,
+# which doesn't match the image's agent UID 1000, so git config --global fails).
+USER root
+RUN chmod -R a+rwX /home/agent
+USER agent
+
 # In worktree sandbox mode, Sandcastle bind-mounts the git worktree at /home/agent/workspace
 # and overrides the working directory to /home/agent/workspace at container start.
 # Structure your Dockerfile so that /home/agent/workspace can serve as the project root.

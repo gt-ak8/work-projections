@@ -17,6 +17,7 @@ NAME="${1:-}"
 DEVPODS_ROOT="${DEVPODS_ROOT:-$HOME/dev/devpods}"
 
 [ -n "$NAME" ] || { echo "usage: $0 <name>" >&2; exit 2; }
+[ "$NAME" != "main" ] || { echo "refusing to remove main: it is the original clone, not a devpod-managed workspace. delete the clone manually if you really want to." >&2; exit 2; }
 
 command -v devpod >/dev/null || { echo "devpod CLI not found on PATH" >&2; exit 1; }
 command -v jq >/dev/null || { echo "jq not found on PATH (brew install jq)" >&2; exit 1; }

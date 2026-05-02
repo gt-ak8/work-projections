@@ -22,6 +22,7 @@ DEVPODS_ROOT="${DEVPODS_ROOT:-$HOME/dev/devpods}"
 
 [ -n "$NAME" ] || { echo "usage: $0 <name> [<branch>]" >&2; exit 2; }
 [[ "$NAME" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "name must be DNS-safe ([a-z0-9-], start alphanumeric): $NAME" >&2; exit 2; }
+[ "$NAME" != "main" ] || { echo "name 'main' is reserved (the main clone is the original repo, not a devpod workspace)" >&2; exit 2; }
 
 command -v devpod >/dev/null || { echo "devpod CLI not found on PATH" >&2; exit 1; }
 
