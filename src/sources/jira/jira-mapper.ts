@@ -20,6 +20,6 @@ export function mapJiraIssueToWorkItem(
     status: status.name,
     type: issuetype.name,
     labels: labels ?? [],
-    effort: effort,
+    effort,
   }
 }
