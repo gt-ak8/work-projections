@@ -1,6 +1,7 @@
 import type { DateWindow } from "../engine/types.ts"
 import type { DeclarativeFilter } from "../classifier/index.ts"
 import { DEFAULT_EFFORT_FIELD_ID, type JiraEpicConfig } from "../sources/jira/epic.ts"
+import type { ForecastConfig } from "../config/config.ts"
 
 export type SnapshotSourceOption = { kind: "snapshot"; path: string }
 export type EpicSourceOption = {
@@ -55,13 +56,14 @@ function todayUtc(): Date {
 function resolveAuth(
   flag: string | undefined,
   envVar: string | undefined,
+  configVal: string | undefined,
   name: string,
   envName: string,
 ): string {
-  const value = flag ?? envVar
+  const value = flag ?? envVar ?? configVal
   if (!value) {
     throw new Error(
-      `Missing Jira auth: provide --${name} or set ${envName} environment variable`,
+      `Missing Jira auth: run \`forecast setup\` to save credentials in the config file, provide --${name}, or set ${envName} environment variable`,
     )
   }
   return value
@@ -70,6 +72,7 @@ function resolveAuth(
 function parseSource(
   raw: RawRunOptions,
   env: Record<string, string | undefined>,
+  config?: ForecastConfig | null,
 ): SourceOption {
   if (raw.snapshot && raw.epic) {
     throw new Error("--snapshot and --epic are mutually exclusive")
@@ -88,18 +91,21 @@ function parseSource(
   const baseUrl = resolveAuth(
     raw.jiraBaseUrl,
     env.JIRA_BASE_URL,
+    config?.jiraBaseUrl,
     "jira-base-url",
     "JIRA_BASE_URL",
   )
   const email = resolveAuth(
     raw.jiraEmail,
     env.JIRA_EMAIL,
+    config?.jiraEmail,
     "jira-email",
     "JIRA_EMAIL",
   )
   const token = resolveAuth(
     raw.jiraToken,
     env.JIRA_TOKEN,
+    config?.jiraToken,
     "jira-token",
     "JIRA_TOKEN",
   )
@@ -119,8 +125,9 @@ function parseSource(
 export function parseRunOptions(
   raw: RawRunOptions,
   env: Record<string, string | undefined> = {},
+  config?: ForecastConfig | null,
 ): ParsedRunOptions {
-  const source = parseSource(raw, env)
+  const source = parseSource(raw, env, config)
 
   const start = parseDate(raw.start, "start")
   const end = parseDate(raw.end, "end")

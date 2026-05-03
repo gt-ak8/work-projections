@@ -1,11 +1,19 @@
 import { describe, test, expect } from "vitest"
 import { parseRunOptions } from "./parse-options.ts"
+import type { ForecastConfig } from "../config/config.ts"
 
 function d(iso: string): Date {
   return new Date(iso + "T00:00:00.000Z")
 }
 
 const baseFlags = { start: "2025-01-01", end: "2025-02-28" }
+
+const configCreds: ForecastConfig = {
+  version: "v1",
+  jiraBaseUrl: "https://config.atlassian.net",
+  jiraEmail: "config@acme.com",
+  jiraToken: "config-token",
+}
 
 describe("parseRunOptions — snapshot mode", () => {
   test("parses --snapshot source", () => {
@@ -159,5 +167,81 @@ describe("parseRunOptions — mutual exclusivity", () => {
     expect(() => parseRunOptions(baseFlags)).toThrow(
       /--snapshot.*--epic/i,
     )
+  })
+})
+
+describe("parseRunOptions — config file precedence", () => {
+  test("resolves auth from config when flags and env are absent", () => {
+    const opts = parseRunOptions(
+      { ...baseFlags, epic: "PROJ-42" },
+      {},
+      configCreds,
+    )
+    expect(opts.source).toEqual({
+      kind: "epic",
+      epicKey: "PROJ-42",
+      jiraConfig: {
+        baseUrl: "https://config.atlassian.net",
+        email: "config@acme.com",
+        token: "config-token",
+        effortFieldId: "customfield_10024",
+      },
+    })
+  })
+
+  test("env vars take precedence over config", () => {
+    const opts = parseRunOptions(
+      { ...baseFlags, epic: "PROJ-42" },
+      {
+        JIRA_BASE_URL: "https://env.atlassian.net",
+        JIRA_EMAIL: "env@acme.com",
+        JIRA_TOKEN: "env-token",
+      },
+      configCreds,
+    )
+    expect(opts.source).toEqual({
+      kind: "epic",
+      epicKey: "PROJ-42",
+      jiraConfig: {
+        baseUrl: "https://env.atlassian.net",
+        email: "env@acme.com",
+        token: "env-token",
+        effortFieldId: "customfield_10024",
+      },
+    })
+  })
+
+  test("CLI flags take precedence over both config and env", () => {
+    const opts = parseRunOptions(
+      {
+        ...baseFlags,
+        epic: "PROJ-42",
+        jiraBaseUrl: "https://flag.atlassian.net",
+        jiraEmail: "flag@acme.com",
+        jiraToken: "flag-token",
+      },
+      {
+        JIRA_BASE_URL: "https://env.atlassian.net",
+        JIRA_EMAIL: "env@acme.com",
+        JIRA_TOKEN: "env-token",
+      },
+      configCreds,
+    )
+    expect(opts.source).toEqual({
+      kind: "epic",
+      epicKey: "PROJ-42",
+      jiraConfig: {
+        baseUrl: "https://flag.atlassian.net",
+        email: "flag@acme.com",
+        token: "flag-token",
+        effortFieldId: "customfield_10024",
+      },
+    })
+  })
+
+  test("error message mentions all three layers when credential is missing", () => {
+    expect(() =>
+      parseRunOptions({ ...baseFlags, epic: "PROJ-42" }),
+    ).toThrow(/config file.*--jira-base-url.*JIRA_BASE_URL/is)
   })
 })

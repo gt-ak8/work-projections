@@ -4,6 +4,8 @@ import { readSnapshot } from "./sources/snapshot/snapshot.ts"
 import { runForecast, type ForecastSource } from "./run-forecast.ts"
 import { parseRunOptions } from "./cli/parse-options.ts"
 import { JiraEpicSource } from "./sources/jira/epic.ts"
+import { readConfig, resolveConfigPath } from "./config/config.ts"
+import { runSetup, createTtyPrompter } from "./cli/setup.ts"
 
 const program = new Command()
 
@@ -33,7 +35,12 @@ program
   .option("--effort-field-id <id>", "Jira custom field ID for effort/story points")
   .action(async (rawOpts) => {
     try {
-      const opts = parseRunOptions(rawOpts, process.env)
+      const configPath = resolveConfigPath(
+        process.env.XDG_CONFIG_HOME,
+        process.env.HOME,
+      )
+      const config = await readConfig(configPath)
+      const opts = parseRunOptions(rawOpts, process.env, config)
 
       const src = opts.source
       let source: ForecastSource
@@ -54,6 +61,27 @@ program
       })
 
       process.stdout.write(result.runDir + "\n")
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      process.stderr.write(`Error: ${message}\n`)
+      process.exitCode = 1
+    }
+  })
+
+program
+  .command("setup")
+  .description("Interactively configure Jira credentials")
+  .action(async () => {
+    try {
+      const prompter = createTtyPrompter()
+      await runSetup(
+        prompter,
+        {
+          XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
+          HOME: process.env.HOME,
+        },
+        (msg) => process.stderr.write(msg + "\n"),
+      )
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error)
       process.stderr.write(`Error: ${message}\n`)

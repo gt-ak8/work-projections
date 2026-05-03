@@ -1,5 +1,5 @@
 import { describe, test, expect, beforeEach, afterEach } from "vitest"
-import { mkdtemp, rm, writeFile, readFile, readdir } from "node:fs/promises"
+import { mkdtemp, rm, writeFile, readFile, readdir, mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
 import { execFile } from "node:child_process"
@@ -546,7 +546,7 @@ describe("CLI e2e — epic mode", () => {
     expect(files).toContain("snapshot.json")
   })
 
-  test("missing auth prints actionable error", async () => {
+  test("missing auth prints actionable error mentioning config file", async () => {
     try {
       await run([
         "run",
@@ -557,7 +557,219 @@ describe("CLI e2e — epic mode", () => {
       expect.unreachable("should have thrown")
     } catch (error: any) {
       expect(error.code).not.toBe(0)
+      expect(error.stderr).toMatch(/forecast setup/i)
       expect(error.stderr).toMatch(/jira-base-url.*JIRA_BASE_URL/i)
     }
+  })
+})
+
+describe("CLI e2e — setup command", () => {
+  const cliPath = join(import.meta.dirname!, "..", "src", "cli.ts")
+  const run = (args: string[]) =>
+    execFileAsync("npx", ["tsx", cliPath, ...args], { timeout: 30_000 })
+
+  test("forecast --help lists setup subcommand", async () => {
+    const { stdout } = await run(["--help"])
+    expect(stdout).toContain("setup")
+  })
+
+  test("forecast setup --help prints setup description", async () => {
+    const { stdout } = await run(["setup", "--help"])
+    expect(stdout).toMatch(/credentials/i)
+  })
+})
+
+describe("CLI e2e — config-based credential resolution", () => {
+  let tmpDir: string
+  let configHome: string
+  let server: Server
+  let serverPort: number
+
+  const jiraIssues = [
+    {
+      key: "PROJ-1",
+      fields: {
+        created: "2025-01-01T00:00:00.000+0000",
+        resolutiondate: "2025-01-10T00:00:00.000+0000",
+        status: { name: "Done" },
+        issuetype: { name: "Story" },
+        labels: ["backend"],
+        customfield_10024: 5,
+      },
+    },
+    {
+      key: "PROJ-2",
+      fields: {
+        created: "2025-01-03T00:00:00.000+0000",
+        resolutiondate: null,
+        status: { name: "In Progress" },
+        issuetype: { name: "Story" },
+        labels: [],
+        customfield_10024: 3,
+      },
+    },
+  ]
+
+  beforeEach(async () => {
+    tmpDir = await mkdtemp(join(tmpdir(), "cli-config-e2e-"))
+    configHome = join(tmpDir, ".config")
+
+    server = createServer((req, res) => {
+      let body = ""
+      req.on("data", (chunk: Buffer) => { body += chunk.toString() })
+      req.on("end", () => {
+        const auth = req.headers.authorization
+        if (!auth || auth !== `Basic ${btoa("config@acme.com:config-token")}`) {
+          res.writeHead(401, { "Content-Type": "application/json" })
+          res.end(JSON.stringify({ message: "Unauthorized" }))
+          return
+        }
+
+        res.writeHead(200, { "Content-Type": "application/json" })
+        res.end(
+          JSON.stringify({
+            startAt: 0,
+            maxResults: 50,
+            total: jiraIssues.length,
+            issues: jiraIssues,
+          }),
+        )
+      })
+    })
+
+    await new Promise<void>((resolve) => {
+      server.listen(0, "127.0.0.1", resolve)
+    })
+    const addr = server.address() as { port: number }
+    serverPort = addr.port
+  })
+
+  afterEach(async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+    await rm(tmpDir, { recursive: true })
+  })
+
+  const cliPath = join(import.meta.dirname!, "..", "src", "cli.ts")
+  const run = (args: string[], env?: Record<string, string>) =>
+    execFileAsync("npx", ["tsx", cliPath, ...args], {
+      timeout: 30_000,
+      env: { ...process.env, ...env },
+    })
+
+  test("resolves credentials from config file when env and flags are absent", async () => {
+    const configDir = join(configHome, "forecast")
+    await mkdir(configDir, { recursive: true })
+    await writeFile(
+      join(configDir, "config.json"),
+      JSON.stringify({
+        version: "v1",
+        jiraBaseUrl: `http://127.0.0.1:${serverPort}`,
+        jiraEmail: "config@acme.com",
+        jiraToken: "config-token",
+      }),
+      { mode: 0o600 },
+    )
+
+    const outDir = join(tmpDir, "projections")
+    const { stdout } = await run(
+      [
+        "run",
+        "--epic", "PROJ-42",
+        "--start", "2025-01-01",
+        "--end", "2025-02-28",
+        "--observation-start", "2025-01-01",
+        "--observation-end", "2025-01-20",
+        "--out", outDir,
+      ],
+      {
+        XDG_CONFIG_HOME: configHome,
+      },
+    )
+
+    const runDir = stdout.trim()
+    expect(runDir).toBeTruthy()
+    const files = (await readdir(runDir)).sort()
+    expect(files).toEqual(["projection.csv", "run.json", "snapshot.json", "viewer.html"])
+  })
+
+  test("env vars override config file credentials", async () => {
+    const configDir = join(configHome, "forecast")
+    await mkdir(configDir, { recursive: true })
+    await writeFile(
+      join(configDir, "config.json"),
+      JSON.stringify({
+        version: "v1",
+        jiraBaseUrl: "https://wrong-config.atlassian.net",
+        jiraEmail: "wrong@acme.com",
+        jiraToken: "wrong-token",
+      }),
+      { mode: 0o600 },
+    )
+
+    const outDir = join(tmpDir, "projections")
+    const { stdout } = await run(
+      [
+        "run",
+        "--epic", "PROJ-42",
+        "--start", "2025-01-01",
+        "--end", "2025-02-28",
+        "--observation-start", "2025-01-01",
+        "--observation-end", "2025-01-20",
+        "--out", outDir,
+      ],
+      {
+        XDG_CONFIG_HOME: configHome,
+        JIRA_BASE_URL: `http://127.0.0.1:${serverPort}`,
+        JIRA_EMAIL: "config@acme.com",
+        JIRA_TOKEN: "config-token",
+      },
+    )
+
+    const runDir = stdout.trim()
+    expect(runDir).toBeTruthy()
+    const files = await readdir(runDir)
+    expect(files).toContain("snapshot.json")
+  })
+
+  test("CLI flags override both config file and env vars", async () => {
+    const configDir = join(configHome, "forecast")
+    await mkdir(configDir, { recursive: true })
+    await writeFile(
+      join(configDir, "config.json"),
+      JSON.stringify({
+        version: "v1",
+        jiraBaseUrl: "https://wrong-config.atlassian.net",
+        jiraEmail: "wrong@acme.com",
+        jiraToken: "wrong-token",
+      }),
+      { mode: 0o600 },
+    )
+
+    const outDir = join(tmpDir, "projections")
+    const { stdout } = await run(
+      [
+        "run",
+        "--epic", "PROJ-42",
+        "--start", "2025-01-01",
+        "--end", "2025-02-28",
+        "--observation-start", "2025-01-01",
+        "--observation-end", "2025-01-20",
+        "--out", outDir,
+        "--jira-base-url", `http://127.0.0.1:${serverPort}`,
+        "--jira-email", "config@acme.com",
+        "--jira-token", "config-token",
+      ],
+      {
+        XDG_CONFIG_HOME: configHome,
+        JIRA_BASE_URL: "https://wrong-env.atlassian.net",
+        JIRA_EMAIL: "wrong-env@acme.com",
+        JIRA_TOKEN: "wrong-env-token",
+      },
+    )
+
+    const runDir = stdout.trim()
+    expect(runDir).toBeTruthy()
+    const files = await readdir(runDir)
+    expect(files).toContain("snapshot.json")
   })
 })
