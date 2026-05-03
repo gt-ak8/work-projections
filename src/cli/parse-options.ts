@@ -1,6 +1,6 @@
 import type { DateWindow } from "../engine/types.ts"
 import type { DeclarativeFilter } from "../classifier/index.ts"
-import type { JiraEpicConfig } from "../sources/jira/epic.ts"
+import { DEFAULT_EFFORT_FIELD_ID, type JiraEpicConfig } from "../sources/jira/epic.ts"
 
 export type SnapshotSourceOption = { kind: "snapshot"; path: string }
 export type EpicSourceOption = {
@@ -111,7 +111,7 @@ function parseSource(
       baseUrl,
       email,
       token,
-      effortFieldId: raw.effortFieldId ?? "customfield_10024",
+      effortFieldId: raw.effortFieldId ?? DEFAULT_EFFORT_FIELD_ID,
     },
   }
 }

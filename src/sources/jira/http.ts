@@ -4,18 +4,20 @@ export type JiraConfig = {
   token: string
 }
 
+export type JiraIssue = { key: string; fields: Record<string, unknown> }
+
 type JiraSearchResponse = {
   startAt: number
   maxResults: number
   total: number
-  issues: Array<{ key: string; fields: Record<string, unknown> }>
+  issues: JiraIssue[]
 }
 
 export async function jiraSearch(
   config: JiraConfig,
   jql: string,
   fields?: string[],
-): Promise<Array<{ key: string; fields: Record<string, unknown> }>> {
+): Promise<JiraIssue[]> {
   const base = config.baseUrl.replace(/\/+$/, "")
   const url = `${base}/rest/api/3/search`
   const auth = btoa(`${config.email}:${config.token}`)
@@ -24,7 +26,7 @@ export async function jiraSearch(
     "Content-Type": "application/json",
   }
 
-  const allIssues: Array<{ key: string; fields: Record<string, unknown> }> = []
+  const allIssues: JiraIssue[] = []
   let startAt = 0
 
   for (;;) {

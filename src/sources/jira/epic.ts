@@ -3,7 +3,7 @@ import type { Snapshot } from "../../types.ts"
 import { jiraSearch, type JiraConfig } from "./http.ts"
 import { mapJiraIssueToWorkItem } from "./jira-mapper.ts"
 
-const DEFAULT_EFFORT_FIELD_ID = "customfield_10024"
+export const DEFAULT_EFFORT_FIELD_ID = "customfield_10024"
 
 const MAPPER_FIELDS = [
   "created",

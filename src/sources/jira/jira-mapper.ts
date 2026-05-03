@@ -1,9 +1,10 @@
 import type { WorkItem } from "../../work-item.ts"
+import type { JiraIssue } from "./http.ts"
 
 const DEFAULT_EFFORT_FIELD_ID = "customfield_10024"
 
 export function mapJiraIssueToWorkItem(
-  raw: { key: string; fields: Record<string, unknown> },
+  raw: JiraIssue,
   effortFieldId: string = DEFAULT_EFFORT_FIELD_ID,
 ): WorkItem {
   const fields = raw.fields
