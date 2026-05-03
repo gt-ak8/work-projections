@@ -27,10 +27,6 @@ function eachDay(window: DateWindow): Date[] {
   return days
 }
 
-function effectiveEffort(item: WorkItem, defaultEffort: number): number {
-  return item.effort ?? defaultEffort
-}
-
 export function computeProjection(
   items: WorkItem[],
   displayWindow: DateWindow,
@@ -58,7 +54,7 @@ export function computeProjection(
     let totalEffort = 0
 
     for (const it of relevant) {
-      const eff = effectiveEffort(it, defaultEffort)
+      const eff = it.effort ?? defaultEffort
       if (it.createdAt.getTime() <= dateMs) {
         totalEffort += eff
       }
