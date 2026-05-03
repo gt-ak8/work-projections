@@ -3,6 +3,9 @@
   "module": "index.ts",
   "type": "module",
   "private": true,
+  "bin": {
+    "forecast": "src/cli.ts"
+  },
   "devDependencies": {
     "@types/bun": "latest",
     "tsx": "^4.21.0",
@@ -12,12 +15,14 @@
     "typescript": "^5"
   },
   "dependencies": {
-    "@ai-hero/sandcastle": "^0.5.7"
+    "@ai-hero/sandcastle": "^0.5.7",
+    "commander": "^14.0.3"
   },
   "scripts": {
     "sandcastle:setup": "umask 077 && security find-generic-password -s 'Claude Code-credentials' -w > .sandcastle/credentials.json.tmp && mv .sandcastle/credentials.json.tmp .sandcastle/credentials.json && jq '{hasCompletedOnboarding:true,theme:\"dark\",bypassPermissionsModeAccepted:true,projects:{\"/home/agent/workspace\":{hasTrustDialogAccepted:true,hasCompletedProjectOnboarding:true}}}' ~/.claude.json > .sandcastle/claude.json",
     "sandcastle:interactive": "bunx tsx .sandcastle/interact.ts",
     "sandcastle:run": "bun run sandcastle:setup && bunx tsx .sandcastle/main.ts",
+    "forecast": "tsx src/cli.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   }
