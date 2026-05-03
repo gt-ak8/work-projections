@@ -30,7 +30,6 @@ export function createTtyPrompter(
     promptSecret(question: string): Promise<string> {
       return new Promise((resolve) => {
         output.write(`${question}: `)
-        const rl = readline.createInterface({ input, terminal: false })
         if (input === process.stdin && process.stdin.isTTY) {
           process.stdin.setRawMode?.(true)
         }
@@ -44,7 +43,6 @@ export function createTtyPrompter(
               }
               input.removeListener("data", onData)
               output.write("\n")
-              rl.close()
               resolve(secret.trim())
               return
             } else if (ch === "\x7f" || ch === "\b") {
