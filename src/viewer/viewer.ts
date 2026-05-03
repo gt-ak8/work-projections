@@ -10,16 +10,16 @@ export function renderViewer(runConfig: RunConfig, projection: Projection): stri
   const intersectionOutOfView = intersection?.flags.includes("intersection_out_of_view") ?? false;
 
   const dates = projection.map((r) => r.date);
-  const timestamps = projection.map((r) => new Date(r.date + "T00:00:00Z").getTime() / 1000);
+  const timestamps = projection.map((r) => dateToUnixSeconds(r.date));
   const doneEffort = projection.map((r) => r.done_effort);
   const totalEffort = projection.map((r) => r.total_effort);
   const todoEffort = projection.map((r) => r.todo_effort);
   const doneTrend = projection.map((r) => r.done_trend);
   const totalTrend = projection.map((r) => r.total_trend);
 
-  const observationEndTs = new Date(observationWindow.end + "T00:00:00Z").getTime() / 1000;
+  const observationEndTs = dateToUnixSeconds(observationWindow.end);
   const intersectionTs = intersection
-    ? new Date(intersection.date + "T00:00:00Z").getTime() / 1000
+    ? dateToUnixSeconds(intersection.date)
     : null;
 
   const inlinedData = JSON.stringify({
@@ -36,6 +36,10 @@ export function renderViewer(runConfig: RunConfig, projection: Projection): stri
     intersectionDate: intersection?.date ?? null,
     intersectionOutOfView,
   });
+
+  const warningBanner = intersectionInPast
+    ? `<div class="warning-banner">Warning: Intersection is in the past (${escapeHtml(intersection!.date)}). The data may be suspicious or the observation window unrepresentative.</div>\n`
+    : "";
 
   return `<!doctype html>
 <html lang="en">
@@ -73,7 +77,7 @@ export function renderViewer(runConfig: RunConfig, projection: Projection): stri
     <dd>${escapeHtml(intersectionSummary)}</dd>
   </dl>
 </div>
-${intersectionInPast ? `<div class="warning-banner">Warning: Intersection is in the past (${escapeHtml(intersection!.date)}). The data may be suspicious or the observation window unrepresentative.</div>\n` : ""}<div class="chart-container">
+${warningBanner}<div class="chart-container">
   <div id="chart"></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/uplot@1.6.31/dist/uPlot.iife.min.js"></script>
@@ -218,6 +222,10 @@ function formatIntersection(intersection: RunConfig["intersection"]): string {
   if (!intersection) return "N/A — no intersection found";
   const flags = intersection.flags.length > 0 ? ` [${intersection.flags.join(", ")}]` : "";
   return `${intersection.date} at ${intersection.effort} pts${flags}`;
+}
+
+function dateToUnixSeconds(dateStr: string): number {
+  return new Date(dateStr + "T00:00:00Z").getTime() / 1000;
 }
 
 function escapeHtml(str: string): string {

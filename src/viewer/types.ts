@@ -13,11 +13,6 @@ export type DateWindow = {
   end: string;
 };
 
-export type ObservationWindow = {
-  start: string;
-  end: string;
-};
-
 export type AppliedFilter = {
   dimension: "label" | "type" | "status";
   excluded: string[];
@@ -38,7 +33,7 @@ export type RunConfig = {
   computedAt: string;
   source: SourceDescriptor;
   displayWindow: DateWindow;
-  observationWindow: ObservationWindow;
+  observationWindow: DateWindow;
   filters: AppliedFilter[];
   defaultEffort: number;
   intersection: Intersection | null;
