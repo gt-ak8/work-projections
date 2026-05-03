@@ -30,18 +30,21 @@ export function createTtyPrompter(
     promptSecret(question: string): Promise<string> {
       return new Promise((resolve) => {
         output.write(`${question}: `)
-        if (input === process.stdin && process.stdin.isTTY) {
-          process.stdin.setRawMode?.(true)
-        }
+        const stdin = input as NodeJS.ReadStream
+        const isTty = stdin === process.stdin && stdin.isTTY
+        if (isTty) stdin.setRawMode(true)
+        // The previous prompt's rl.close() paused stdin; data listeners do
+        // not auto-resume after an explicit pause, so resume here.
+        stdin.resume()
         let secret = ""
         const onData = (chunk: Buffer) => {
-          const str = chunk.toString()
-          for (const ch of str) {
+          for (const ch of chunk.toString()) {
             if (ch === "\r" || ch === "\n") {
-              if (input === process.stdin && process.stdin.isTTY) {
-                process.stdin.setRawMode?.(false)
-              }
-              input.removeListener("data", onData)
+              if (isTty) stdin.setRawMode(false)
+              stdin.removeListener("data", onData)
+              // Pause so a flowing stdin doesn't keep the event loop alive
+              // after this is the final prompt.
+              stdin.pause()
               output.write("\n")
               resolve(secret.trim())
               return
@@ -52,7 +55,7 @@ export function createTtyPrompter(
             }
           }
         }
-        input.on("data", onData)
+        stdin.on("data", onData)
       })
     },
   }
