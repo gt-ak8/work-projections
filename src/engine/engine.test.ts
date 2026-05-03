@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test"
+import { describe, expect, test } from "vitest"
 import { computeProjection } from "./index.ts"
 import type { WorkItem, DateWindow } from "./types.ts"
 
