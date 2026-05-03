@@ -10,6 +10,7 @@ import type {
   RunConfig,
   Projection,
   AppliedFilter,
+  IntersectionFlags,
   SourceDescriptor,
 } from "./viewer/types.ts"
 import { renderViewer } from "./viewer/viewer.ts"
@@ -74,9 +75,7 @@ function toViewerIntersection(
   return {
     date: dateToIsoDate(intersection.date),
     effort: intersection.effort,
-    flags: intersection.flags as RunConfig["intersection"] extends null
-      ? never
-      : NonNullable<RunConfig["intersection"]>["flags"],
+    flags: intersection.flags as IntersectionFlags[],
   }
 }
 
@@ -99,12 +98,7 @@ export async function runForecast(opts: RunForecastOptions): Promise<RunResult> 
   const projection = buildProjection(result)
   const viewerIntersection = toViewerIntersection(result.intersection)
 
-  const sourceDescriptor: SourceDescriptor = {
-    type: snapshot.source.type,
-    epicKey: snapshot.source.epicKey,
-    jiraInstance: snapshot.source.jiraInstance,
-    effortFieldId: snapshot.source.effortFieldId,
-  }
+  const sourceDescriptor: SourceDescriptor = { ...snapshot.source }
 
   const runConfig: RunConfig = {
     version: "v1",
