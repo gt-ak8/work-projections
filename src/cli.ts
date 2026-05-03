@@ -30,9 +30,7 @@ program
       const opts = parseRunOptions(rawOpts)
 
       const source: ForecastSource = {
-        async fetch() {
-          return readSnapshot(opts.snapshotPath)
-        },
+        fetch: () => readSnapshot(opts.snapshotPath),
       }
 
       const result = await runForecast({

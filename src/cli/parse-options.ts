@@ -42,12 +42,9 @@ export function parseRunOptions(raw: RawRunOptions): ParsedRunOptions {
   const start = parseDate(raw.start, "start")
   const end = parseDate(raw.end, "end")
 
-  let observationEnd: Date
-  if (raw.observationEnd) {
-    observationEnd = parseDate(raw.observationEnd, "observation-end")
-  } else {
-    observationEnd = todayUtc()
-  }
+  const observationEnd = raw.observationEnd
+    ? parseDate(raw.observationEnd, "observation-end")
+    : todayUtc()
 
   let observationStart: Date
   if (raw.observationStart) {

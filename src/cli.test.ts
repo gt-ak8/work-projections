@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { tmpdir } from "node:os"
 import { execFile } from "node:child_process"
 import { promisify } from "node:util"
+import { parseRunOptions } from "./cli/parse-options.ts"
 
 const execFileAsync = promisify(execFile)
 
@@ -82,7 +83,6 @@ function makeFixtureSnapshotJson(): string {
 
 describe("parseRunOptions", () => {
   test("parses required flags: --snapshot, --start, --end", async () => {
-    const { parseRunOptions } = await import("./cli/parse-options.ts")
     const opts = parseRunOptions({
       snapshot: "/path/to/snapshot.json",
       start: "2025-01-01",
@@ -94,7 +94,6 @@ describe("parseRunOptions", () => {
   })
 
   test("applies default observation window: last 14 days ending today", async () => {
-    const { parseRunOptions } = await import("./cli/parse-options.ts")
     const now = new Date()
     const opts = parseRunOptions({
       snapshot: "/path/to/snapshot.json",
@@ -112,7 +111,6 @@ describe("parseRunOptions", () => {
   })
 
   test("respects explicit --observation-start and --observation-end", async () => {
-    const { parseRunOptions } = await import("./cli/parse-options.ts")
     const opts = parseRunOptions({
       snapshot: "/path/to/snapshot.json",
       start: "2025-01-01",
@@ -125,7 +123,6 @@ describe("parseRunOptions", () => {
   })
 
   test("defaults defaultEffort to 1", async () => {
-    const { parseRunOptions } = await import("./cli/parse-options.ts")
     const opts = parseRunOptions({
       snapshot: "/path/to/snapshot.json",
       start: "2025-01-01",
@@ -135,7 +132,6 @@ describe("parseRunOptions", () => {
   })
 
   test("respects explicit --default-effort", async () => {
-    const { parseRunOptions } = await import("./cli/parse-options.ts")
     const opts = parseRunOptions({
       snapshot: "/path/to/snapshot.json",
       start: "2025-01-01",
@@ -146,7 +142,6 @@ describe("parseRunOptions", () => {
   })
 
   test("builds exclude filters from repeatable flags", async () => {
-    const { parseRunOptions } = await import("./cli/parse-options.ts")
     const opts = parseRunOptions({
       snapshot: "/path/to/snapshot.json",
       start: "2025-01-01",
@@ -163,7 +158,6 @@ describe("parseRunOptions", () => {
   })
 
   test("omits filter dimensions that have no values", async () => {
-    const { parseRunOptions } = await import("./cli/parse-options.ts")
     const opts = parseRunOptions({
       snapshot: "/path/to/snapshot.json",
       start: "2025-01-01",
@@ -174,7 +168,6 @@ describe("parseRunOptions", () => {
   })
 
   test("passes through label and out options", async () => {
-    const { parseRunOptions } = await import("./cli/parse-options.ts")
     const opts = parseRunOptions({
       snapshot: "/path/to/snapshot.json",
       start: "2025-01-01",
@@ -187,7 +180,6 @@ describe("parseRunOptions", () => {
   })
 
   test("throws on invalid start date", async () => {
-    const { parseRunOptions } = await import("./cli/parse-options.ts")
     expect(() =>
       parseRunOptions({
         snapshot: "/path/to/snapshot.json",
@@ -198,7 +190,6 @@ describe("parseRunOptions", () => {
   })
 
   test("throws on invalid end date", async () => {
-    const { parseRunOptions } = await import("./cli/parse-options.ts")
     expect(() =>
       parseRunOptions({
         snapshot: "/path/to/snapshot.json",
