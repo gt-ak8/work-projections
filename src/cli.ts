@@ -6,6 +6,7 @@ import { parseRunOptions } from "./cli/parse-options.ts"
 import { JiraEpicSource } from "./sources/jira/epic.ts"
 import { readConfig, resolveConfigPath } from "./config/config.ts"
 import { runSetup, createTtyPrompter } from "./cli/setup.ts"
+import { openViewer } from "./cli/view.ts"
 
 const program = new Command()
 
@@ -33,6 +34,7 @@ program
   .option("--jira-email <email>", "Jira account email")
   .option("--jira-token <token>", "Jira API token")
   .option("--effort-field-id <id>", "Jira custom field ID for effort/story points")
+  .option("--dry-run", "print resolved options and exit without running")
   .action(async (rawOpts) => {
     try {
       const configPath = resolveConfigPath(
@@ -41,6 +43,28 @@ program
       )
       const config = await readConfig(configPath)
       const opts = parseRunOptions(rawOpts, process.env, config)
+
+      if (opts.dryRun) {
+        const summary = {
+          source: opts.source.kind === "snapshot"
+            ? { kind: opts.source.kind, path: opts.source.path }
+            : { kind: opts.source.kind, epicKey: opts.source.epicKey, baseUrl: opts.source.jiraConfig.baseUrl },
+          displayWindow: {
+            start: opts.displayWindow.start.toISOString().slice(0, 10),
+            end: opts.displayWindow.end.toISOString().slice(0, 10),
+          },
+          observationWindow: {
+            start: opts.observationWindow.start.toISOString().slice(0, 10),
+            end: opts.observationWindow.end.toISOString().slice(0, 10),
+          },
+          defaultEffort: opts.defaultEffort,
+          filters: opts.filters,
+          outDir: opts.outDir ?? "./projections",
+          label: opts.label,
+        }
+        process.stdout.write(JSON.stringify(summary, null, 2) + "\n")
+        return
+      }
 
       const src = opts.source
       let source: ForecastSource
@@ -82,6 +106,19 @@ program
         },
         (msg) => process.stderr.write(msg + "\n"),
       )
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      process.stderr.write(`Error: ${message}\n`)
+      process.exitCode = 1
+    }
+  })
+
+program
+  .command("view <run-dir>")
+  .description("Open a run's viewer.html in the default browser")
+  .action(async (runDir: string) => {
+    try {
+      await openViewer(runDir)
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error)
       process.stderr.write(`Error: ${message}\n`)

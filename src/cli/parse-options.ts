@@ -19,6 +19,7 @@ export type ParsedRunOptions = {
   filters: DeclarativeFilter[]
   outDir?: string
   label?: string
+  dryRun: boolean
 }
 
 type RawRunOptions = {
@@ -38,6 +39,7 @@ type RawRunOptions = {
   excludeStatus?: string[]
   out?: string
   label?: string
+  dryRun?: boolean
 }
 
 function parseDate(value: string, name: string): Date {
@@ -165,5 +167,6 @@ export function parseRunOptions(
     filters,
     outDir: raw.out,
     label: raw.label,
+    dryRun: raw.dryRun === true,
   }
 }

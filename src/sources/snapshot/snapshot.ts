@@ -1,4 +1,5 @@
 import { readFile, writeFile } from "node:fs/promises"
+import type { ForecastSource } from "../../run-forecast.ts"
 import type { Snapshot, WorkItem } from "../../types.ts"
 
 const SUPPORTED_VERSIONS = ["v1"] as const
@@ -29,6 +30,10 @@ export async function writeSnapshot(
   }
 
   await writeFile(path, JSON.stringify(serialized, null, 2) + "\n")
+}
+
+export function SnapshotSource(path: string): ForecastSource {
+  return { fetch: () => readSnapshot(path) }
 }
 
 export async function readSnapshot(path: string): Promise<Snapshot> {

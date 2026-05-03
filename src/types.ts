@@ -8,16 +8,14 @@ export type WorkItem = {
   effort?: number
 }
 
-export type SnapshotSource = {
+export type SourceDescriptor = {
   type: string
-  epicKey: string
-  jiraInstance: string
-  effortFieldId: string
+  [key: string]: unknown
 }
 
 export type Snapshot = {
   version: string
   fetchedAt: Date
-  source: SnapshotSource
+  source: SourceDescriptor
   items: WorkItem[]
 }

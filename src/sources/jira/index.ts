@@ -1,3 +1,5 @@
 export { jiraSearch, type JiraConfig, type JiraIssue } from "./http.ts"
 export { JiraEpicSource, DEFAULT_EFFORT_FIELD_ID, type JiraEpicConfig } from "./epic.ts"
+export { JiraJqlSource, type JiraJqlConfig } from "./jql.ts"
+export { JiraKeysSource, type JiraKeysConfig } from "./keys.ts"
 export { mapJiraIssueToWorkItem } from "./jira-mapper.ts"

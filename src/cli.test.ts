@@ -305,6 +305,64 @@ describe("CLI e2e", () => {
     expect(runJson.filters).toEqual([{ dimension: "label", excluded: ["deprecated"] }])
   })
 
+  test("forecast run --dry-run prints resolved options and exits 0 with no disk writes", async () => {
+    const outDir = join(tmpDir, "projections")
+    const { stdout } = await run([
+      "run",
+      "--snapshot", snapshotPath,
+      "--start", "2025-01-01",
+      "--end", "2025-02-28",
+      "--observation-start", "2025-01-10",
+      "--observation-end", "2025-01-30",
+      "--out", outDir,
+      "--label", "test-dry",
+      "--dry-run",
+    ])
+
+    const parsed = JSON.parse(stdout)
+    expect(parsed.source.kind).toBe("snapshot")
+    expect(parsed.displayWindow).toEqual({ start: "2025-01-01", end: "2025-02-28" })
+    expect(parsed.observationWindow).toEqual({ start: "2025-01-10", end: "2025-01-30" })
+    expect(parsed.outDir).toBe(outDir)
+    expect(parsed.label).toBe("test-dry")
+
+    const dirExists = await readdir(outDir).then(() => true).catch(() => false)
+    expect(dirExists).toBe(false)
+  })
+
+  test("forecast run --dry-run with --out shows custom outDir", async () => {
+    const outDir = join(tmpDir, "custom-output")
+    const { stdout } = await run([
+      "run",
+      "--snapshot", snapshotPath,
+      "--start", "2025-01-01",
+      "--end", "2025-02-28",
+      "--out", outDir,
+      "--dry-run",
+    ])
+
+    const parsed = JSON.parse(stdout)
+    expect(parsed.outDir).toBe(outDir)
+  })
+
+  test("forecast run --dry-run defaults outDir to ./projections", async () => {
+    const { stdout } = await run([
+      "run",
+      "--snapshot", snapshotPath,
+      "--start", "2025-01-01",
+      "--end", "2025-02-28",
+      "--dry-run",
+    ])
+
+    const parsed = JSON.parse(stdout)
+    expect(parsed.outDir).toBe("./projections")
+  })
+
+  test("forecast run --help lists --dry-run flag", async () => {
+    const { stdout } = await run(["run", "--help"])
+    expect(stdout).toContain("--dry-run")
+  })
+
   test("forecast run with missing snapshot prints error to stderr and exits non-zero", async () => {
     try {
       await run([
@@ -559,6 +617,54 @@ describe("CLI e2e — epic mode", () => {
       expect(error.code).not.toBe(0)
       expect(error.stderr).toMatch(/forecast setup/i)
       expect(error.stderr).toMatch(/jira-base-url.*JIRA_BASE_URL/i)
+    }
+  })
+})
+
+describe("CLI e2e — view command", () => {
+  let tmpDir: string
+
+  beforeEach(async () => {
+    tmpDir = await mkdtemp(join(tmpdir(), "cli-view-e2e-"))
+  })
+
+  afterEach(async () => {
+    await rm(tmpDir, { recursive: true })
+  })
+
+  const cliPath = join(import.meta.dirname!, "..", "src", "cli.ts")
+  const run = (args: string[]) =>
+    execFileAsync("npx", ["tsx", cliPath, ...args], {
+      timeout: 30_000,
+    })
+
+  test("forecast --help lists view subcommand", async () => {
+    const { stdout } = await run(["--help"])
+    expect(stdout).toContain("view")
+  })
+
+  test("forecast view --help prints usage with run-dir argument", async () => {
+    const { stdout } = await run(["view", "--help"])
+    expect(stdout).toContain("run-dir")
+  })
+
+  test("forecast view with missing viewer.html prints error and exits non-zero", async () => {
+    try {
+      await run(["view", tmpDir])
+      expect.unreachable("should have thrown")
+    } catch (error: any) {
+      expect(error.code).not.toBe(0)
+      expect(error.stderr).toMatch(/viewer\.html/i)
+    }
+  })
+
+  test("forecast view with nonexistent dir prints error and exits non-zero", async () => {
+    try {
+      await run(["view", "/nonexistent/run-dir"])
+      expect.unreachable("should have thrown")
+    } catch (error: any) {
+      expect(error.code).not.toBe(0)
+      expect(error.stderr).toMatch(/viewer\.html/i)
     }
   })
 })

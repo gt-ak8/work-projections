@@ -245,3 +245,22 @@ describe("parseRunOptions — config file precedence", () => {
     ).toThrow(/config file.*--jira-base-url.*JIRA_BASE_URL/is)
   })
 })
+
+describe("parseRunOptions — dry-run", () => {
+  test("sets dryRun to true when --dry-run is given", () => {
+    const opts = parseRunOptions({
+      ...baseFlags,
+      snapshot: "/path/to/snapshot.json",
+      dryRun: true,
+    })
+    expect(opts.dryRun).toBe(true)
+  })
+
+  test("sets dryRun to false by default", () => {
+    const opts = parseRunOptions({
+      ...baseFlags,
+      snapshot: "/path/to/snapshot.json",
+    })
+    expect(opts.dryRun).toBe(false)
+  })
+})
