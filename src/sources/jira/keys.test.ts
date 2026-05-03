@@ -1,35 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import { JiraKeysSource } from "./keys.ts"
-
-function makeSearchResponse(
-  issues: Array<{ key: string; fields: Record<string, unknown> }>,
-  opts: { startAt?: number; total?: number; maxResults?: number } = {},
-) {
-  return {
-    startAt: opts.startAt ?? 0,
-    maxResults: opts.maxResults ?? 50,
-    total: opts.total ?? issues.length,
-    issues,
-  }
-}
-
-function jiraIssue(
-  key: string,
-  overrides: Record<string, unknown> = {},
-): { key: string; fields: Record<string, unknown> } {
-  return {
-    key,
-    fields: {
-      created: "2025-01-10T08:00:00.000+0000",
-      resolutiondate: "2025-02-01T14:30:00.000+0000",
-      status: { name: "Done" },
-      issuetype: { name: "Story" },
-      labels: ["backend"],
-      customfield_10024: 5,
-      ...overrides,
-    },
-  }
-}
+import { makeSearchResponse, jiraIssue } from "./jira-test-helpers.ts"
 
 const jiraConfig = {
   baseUrl: "https://acme.atlassian.net",

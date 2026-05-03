@@ -1,7 +1,15 @@
 import type { WorkItem } from "../../work-item.ts"
 import type { JiraIssue } from "./http.ts"
 
-const DEFAULT_EFFORT_FIELD_ID = "customfield_10024"
+export const DEFAULT_EFFORT_FIELD_ID = "customfield_10024"
+
+export const MAPPER_FIELDS = [
+  "created",
+  "resolutiondate",
+  "status",
+  "issuetype",
+  "labels",
+] as const
 
 export function mapJiraIssueToWorkItem(
   raw: JiraIssue,

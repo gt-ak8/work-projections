@@ -1,17 +1,7 @@
 import type { ForecastSource } from "../../run-forecast.ts"
 import type { Snapshot } from "../../types.ts"
 import { jiraSearch, type JiraConfig } from "./http.ts"
-import { mapJiraIssueToWorkItem } from "./jira-mapper.ts"
-
-export const DEFAULT_EFFORT_FIELD_ID = "customfield_10024"
-
-const MAPPER_FIELDS = [
-  "created",
-  "resolutiondate",
-  "status",
-  "issuetype",
-  "labels",
-]
+import { mapJiraIssueToWorkItem, DEFAULT_EFFORT_FIELD_ID, MAPPER_FIELDS } from "./jira-mapper.ts"
 
 export type JiraEpicConfig = JiraConfig & {
   effortFieldId?: string

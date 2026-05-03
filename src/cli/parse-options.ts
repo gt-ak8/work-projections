@@ -1,6 +1,6 @@
 import type { DateWindow } from "../engine/types.ts"
 import type { DeclarativeFilter } from "../classifier/index.ts"
-import { DEFAULT_EFFORT_FIELD_ID, type JiraEpicConfig } from "../sources/jira/epic.ts"
+import { DEFAULT_EFFORT_FIELD_ID, type JiraEpicConfig } from "../sources/jira/index.ts"
 import type { ForecastConfig } from "../config/config.ts"
 
 export type SnapshotSourceOption = { kind: "snapshot"; path: string }
