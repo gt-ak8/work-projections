@@ -38,201 +38,146 @@ function makeSnapshot(overrides?: Partial<Snapshot>): Snapshot {
   }
 }
 
+async function withTempFile(fn: (path: string) => Promise<void>) {
+  const dir = await mkdtemp(join(tmpdir(), "snapshot-test-"))
+  try {
+    await fn(join(dir, "snapshot.json"))
+  } finally {
+    await rm(dir, { recursive: true })
+  }
+}
+
 describe("snapshot round-trip", () => {
-  let dir: string
+  test("round-trips all fields exactly", () =>
+    withTempFile(async (path) => {
+      const original = makeSnapshot()
+      await writeSnapshot(path, original)
+      const restored = await readSnapshot(path)
 
-  test("round-trips all fields exactly", async () => {
-    dir = await mkdtemp(join(tmpdir(), "snapshot-test-"))
-    const path = join(dir, "snapshot.json")
-    const original = makeSnapshot()
+      expect(restored.version).toBe(original.version)
+      expect(restored.fetchedAt).toEqual(original.fetchedAt)
+      expect(restored.fetchedAt).toBeInstanceOf(Date)
+      expect(restored.source).toEqual(original.source)
+      expect(restored.items).toHaveLength(2)
 
-    await writeSnapshot(path, original)
-    const restored = await readSnapshot(path)
+      const item0 = restored.items[0]!
+      expect(item0.id).toBe("PROJ-100")
+      expect(item0.createdAt).toEqual(new Date("2025-03-01T09:00:00.000Z"))
+      expect(item0.createdAt).toBeInstanceOf(Date)
+      expect(item0.resolvedAt).toEqual(new Date("2025-03-10T17:00:00.000Z"))
+      expect(item0.resolvedAt).toBeInstanceOf(Date)
+      expect(item0.status).toBe("Done")
+      expect(item0.type).toBe("Story")
+      expect(item0.labels).toEqual(["backend", "api"])
+      expect(item0.effort).toBe(5)
 
-    expect(restored.version).toBe(original.version)
-    expect(restored.fetchedAt).toEqual(original.fetchedAt)
-    expect(restored.fetchedAt).toBeInstanceOf(Date)
-    expect(restored.source).toEqual(original.source)
-    expect(restored.items).toHaveLength(2)
+      const item1 = restored.items[1]!
+      expect(item1.id).toBe("PROJ-101")
+      expect(item1.resolvedAt).toBeNull()
+      expect(item1.labels).toEqual([])
+      expect(item1.effort).toBeUndefined()
+    }))
 
-    const item0 = restored.items[0]!
-    expect(item0.id).toBe("PROJ-100")
-    expect(item0.createdAt).toEqual(new Date("2025-03-01T09:00:00.000Z"))
-    expect(item0.createdAt).toBeInstanceOf(Date)
-    expect(item0.resolvedAt).toEqual(new Date("2025-03-10T17:00:00.000Z"))
-    expect(item0.resolvedAt).toBeInstanceOf(Date)
-    expect(item0.status).toBe("Done")
-    expect(item0.type).toBe("Story")
-    expect(item0.labels).toEqual(["backend", "api"])
-    expect(item0.effort).toBe(5)
+  test("preserves null resolvedAt", () =>
+    withTempFile(async (path) => {
+      const snap = makeSnapshot({
+        items: [
+          {
+            id: "X-1",
+            createdAt: new Date("2025-01-01T00:00:00.000Z"),
+            resolvedAt: null,
+            status: "Open",
+            type: "Bug",
+            labels: [],
+          },
+        ],
+      })
 
-    const item1 = restored.items[1]!
-    expect(item1.id).toBe("PROJ-101")
-    expect(item1.resolvedAt).toBeNull()
-    expect(item1.labels).toEqual([])
-    expect(item1.effort).toBeUndefined()
+      await writeSnapshot(path, snap)
+      const restored = await readSnapshot(path)
 
-    await rm(dir, { recursive: true })
-  })
+      expect(restored.items[0]!.resolvedAt).toBeNull()
+    }))
 
-  test("preserves null resolvedAt", async () => {
-    dir = await mkdtemp(join(tmpdir(), "snapshot-test-"))
-    const path = join(dir, "snapshot.json")
-    const snap = makeSnapshot({
-      items: [
-        {
-          id: "X-1",
-          createdAt: new Date("2025-01-01T00:00:00.000Z"),
-          resolvedAt: null,
-          status: "Open",
-          type: "Bug",
-          labels: [],
-        },
-      ],
-    })
+  test("preserves empty labels array", () =>
+    withTempFile(async (path) => {
+      const snap = makeSnapshot({
+        items: [
+          {
+            id: "X-2",
+            createdAt: new Date("2025-02-01T00:00:00.000Z"),
+            resolvedAt: null,
+            status: "Open",
+            type: "Task",
+            labels: [],
+            effort: 3,
+          },
+        ],
+      })
 
-    await writeSnapshot(path, snap)
-    const restored = await readSnapshot(path)
+      await writeSnapshot(path, snap)
+      const restored = await readSnapshot(path)
 
-    expect(restored.items[0]!.resolvedAt).toBeNull()
-
-    await rm(dir, { recursive: true })
-  })
-
-  test("preserves empty labels array", async () => {
-    dir = await mkdtemp(join(tmpdir(), "snapshot-test-"))
-    const path = join(dir, "snapshot.json")
-    const snap = makeSnapshot({
-      items: [
-        {
-          id: "X-2",
-          createdAt: new Date("2025-02-01T00:00:00.000Z"),
-          resolvedAt: null,
-          status: "Open",
-          type: "Task",
-          labels: [],
-          effort: 3,
-        },
-      ],
-    })
-
-    await writeSnapshot(path, snap)
-    const restored = await readSnapshot(path)
-
-    expect(restored.items[0]!.labels).toEqual([])
-
-    await rm(dir, { recursive: true })
-  })
+      expect(restored.items[0]!.labels).toEqual([])
+    }))
 })
 
 describe("snapshot Date serialization", () => {
-  let dir: string
+  test("writes Date fields as ISO-8601 UTC strings", () =>
+    withTempFile(async (path) => {
+      await writeSnapshot(path, makeSnapshot())
 
-  test("writes Date fields as ISO-8601 UTC strings", async () => {
-    dir = await mkdtemp(join(tmpdir(), "snapshot-test-"))
-    const path = join(dir, "snapshot.json")
-    await writeSnapshot(path, makeSnapshot())
+      const raw = JSON.parse(await Bun.file(path).text())
 
-    const raw = JSON.parse(await Bun.file(path).text())
+      expect(raw.fetchedAt).toBe("2025-04-15T10:30:00.000Z")
+      expect(raw.items[0].createdAt).toBe("2025-03-01T09:00:00.000Z")
+      expect(raw.items[0].resolvedAt).toBe("2025-03-10T17:00:00.000Z")
+      expect(raw.items[1].resolvedAt).toBeNull()
+    }))
 
-    expect(raw.fetchedAt).toBe("2025-04-15T10:30:00.000Z")
-    expect(raw.items[0].createdAt).toBe("2025-03-01T09:00:00.000Z")
-    expect(raw.items[0].resolvedAt).toBe("2025-03-10T17:00:00.000Z")
-    expect(raw.items[1].resolvedAt).toBeNull()
+  test("reads ISO-8601 strings back as Date instances", () =>
+    withTempFile(async (path) => {
+      await writeSnapshot(path, makeSnapshot())
+      const restored = await readSnapshot(path)
 
-    await rm(dir, { recursive: true })
-  })
-
-  test("reads ISO-8601 strings back as Date instances", async () => {
-    dir = await mkdtemp(join(tmpdir(), "snapshot-test-"))
-    const path = join(dir, "snapshot.json")
-    await writeSnapshot(path, makeSnapshot())
-    const restored = await readSnapshot(path)
-
-    expect(restored.fetchedAt).toBeInstanceOf(Date)
-    expect(restored.items[0]!.createdAt).toBeInstanceOf(Date)
-    expect(restored.items[0]!.resolvedAt).toBeInstanceOf(Date)
-
-    await rm(dir, { recursive: true })
-  })
+      expect(restored.fetchedAt).toBeInstanceOf(Date)
+      expect(restored.items[0]!.createdAt).toBeInstanceOf(Date)
+      expect(restored.items[0]!.resolvedAt).toBeInstanceOf(Date)
+    }))
 })
 
 describe("snapshot JSON formatting", () => {
-  test("writes compact-but-readable JSON with 2-space indent", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "snapshot-test-"))
-    const path = join(dir, "snapshot.json")
-    await writeSnapshot(path, makeSnapshot())
+  test("writes compact-but-readable JSON with 2-space indent", () =>
+    withTempFile(async (path) => {
+      await writeSnapshot(path, makeSnapshot())
 
-    const text = await Bun.file(path).text()
-    const lines = text.split("\n")
+      const text = await Bun.file(path).text()
+      const lines = text.split("\n")
 
-    expect(lines[0]).toBe("{")
-    expect(lines[1]).toMatch(/^ {2}"version"/)
-    expect(text.endsWith("\n")).toBe(true)
-
-    await rm(dir, { recursive: true })
-  })
+      expect(lines[0]).toBe("{")
+      expect(lines[1]).toMatch(/^ {2}"version"/)
+      expect(text.endsWith("\n")).toBe(true)
+    }))
 })
 
 describe("snapshot version validation", () => {
-  let dir: string
+  test.each(["v0", "v2", "garbage"])("rejects version '%s' with actionable error", (version) =>
+    withTempFile(async (path) => {
+      await writeSnapshot(path, makeSnapshot())
 
-  test("rejects version 'v0' with actionable error", async () => {
-    dir = await mkdtemp(join(tmpdir(), "snapshot-test-"))
-    const path = join(dir, "snapshot.json")
-    const snap = makeSnapshot()
-    await writeSnapshot(path, snap)
+      const raw = JSON.parse(await Bun.file(path).text())
+      raw.version = version
+      await Bun.write(path, JSON.stringify(raw, null, 2) + "\n")
 
-    const raw = JSON.parse(await Bun.file(path).text())
-    raw.version = "v0"
-    await Bun.write(path, JSON.stringify(raw, null, 2) + "\n")
+      await expect(readSnapshot(path)).rejects.toThrow(new RegExp(version))
+      await expect(readSnapshot(path)).rejects.toThrow(/v1/)
+    }))
 
-    await expect(readSnapshot(path)).rejects.toThrow(/v0/)
-    await expect(readSnapshot(path)).rejects.toThrow(/v1/)
+  test("accepts version 'v1'", () =>
+    withTempFile(async (path) => {
+      await writeSnapshot(path, makeSnapshot())
 
-    await rm(dir, { recursive: true })
-  })
-
-  test("rejects version 'v2' with actionable error", async () => {
-    dir = await mkdtemp(join(tmpdir(), "snapshot-test-"))
-    const path = join(dir, "snapshot.json")
-    const snap = makeSnapshot()
-    await writeSnapshot(path, snap)
-
-    const raw = JSON.parse(await Bun.file(path).text())
-    raw.version = "v2"
-    await Bun.write(path, JSON.stringify(raw, null, 2) + "\n")
-
-    await expect(readSnapshot(path)).rejects.toThrow(/v2/)
-    await expect(readSnapshot(path)).rejects.toThrow(/v1/)
-
-    await rm(dir, { recursive: true })
-  })
-
-  test("rejects version 'garbage' with actionable error", async () => {
-    dir = await mkdtemp(join(tmpdir(), "snapshot-test-"))
-    const path = join(dir, "snapshot.json")
-    const snap = makeSnapshot()
-    await writeSnapshot(path, snap)
-
-    const raw = JSON.parse(await Bun.file(path).text())
-    raw.version = "garbage"
-    await Bun.write(path, JSON.stringify(raw, null, 2) + "\n")
-
-    await expect(readSnapshot(path)).rejects.toThrow(/garbage/)
-    await expect(readSnapshot(path)).rejects.toThrow(/v1/)
-
-    await rm(dir, { recursive: true })
-  })
-
-  test("accepts version 'v1'", async () => {
-    dir = await mkdtemp(join(tmpdir(), "snapshot-test-"))
-    const path = join(dir, "snapshot.json")
-    await writeSnapshot(path, makeSnapshot())
-
-    const restored = await readSnapshot(path)
-    expect(restored.version).toBe("v1")
-
-    await rm(dir, { recursive: true })
-  })
+      const restored = await readSnapshot(path)
+      expect(restored.version).toBe("v1")
+    }))
 })

@@ -34,7 +34,7 @@ export async function readSnapshot(path: string): Promise<Snapshot> {
   const text = await Bun.file(path).text()
   const raw = JSON.parse(text) as SerializedSnapshot
 
-  if (!SUPPORTED_VERSIONS.includes(raw.version as (typeof SUPPORTED_VERSIONS)[number])) {
+  if (!(SUPPORTED_VERSIONS as readonly string[]).includes(raw.version)) {
     throw new Error(
       `Unsupported snapshot version "${raw.version}". Supported versions: ${SUPPORTED_VERSIONS.join(", ")}`,
     )
