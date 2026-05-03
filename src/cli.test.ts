@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { tmpdir } from "node:os"
 import { execFile } from "node:child_process"
 import { promisify } from "node:util"
+import { createServer, type Server } from "node:http"
 import { parseRunOptions } from "./cli/parse-options.ts"
 
 const execFileAsync = promisify(execFile)
@@ -88,7 +89,7 @@ describe("parseRunOptions", () => {
       start: "2025-01-01",
       end: "2025-02-28",
     })
-    expect(opts.snapshotPath).toBe("/path/to/snapshot.json")
+    expect(opts.source).toEqual({ kind: "snapshot", path: "/path/to/snapshot.json" })
     expect(opts.displayWindow.start).toEqual(d("2025-01-01"))
     expect(opts.displayWindow.end).toEqual(d("2025-02-28"))
   })
@@ -352,5 +353,211 @@ describe("CLI e2e", () => {
     expect(runJson.observationWindow).toEqual({ start: "2025-01-10", end: "2025-01-30" })
     expect(runJson.defaultEffort).toBe(2)
     expect(runJson.snapshotPath).toBe("snapshot.json")
+  })
+
+  test("forecast run --help lists --epic and Jira auth flags", async () => {
+    const { stdout } = await run(["run", "--help"])
+    expect(stdout).toContain("--epic")
+    expect(stdout).toContain("--jira-base-url")
+    expect(stdout).toContain("--jira-email")
+    expect(stdout).toContain("--jira-token")
+    expect(stdout).toContain("--effort-field-id")
+  })
+
+  test("forecast run with both --snapshot and --epic fails", async () => {
+    try {
+      await run([
+        "run",
+        "--snapshot", snapshotPath,
+        "--epic", "PROJ-42",
+        "--start", "2025-01-01",
+        "--end", "2025-02-28",
+        "--jira-base-url", "https://acme.atlassian.net",
+        "--jira-email", "alice@acme.com",
+        "--jira-token", "secret",
+      ])
+      expect.unreachable("should have thrown")
+    } catch (error: any) {
+      expect(error.code).not.toBe(0)
+      expect(error.stderr).toMatch(/mutually exclusive/i)
+    }
+  })
+
+  test("forecast run with neither --snapshot nor --epic fails", async () => {
+    try {
+      await run([
+        "run",
+        "--start", "2025-01-01",
+        "--end", "2025-02-28",
+      ])
+      expect.unreachable("should have thrown")
+    } catch (error: any) {
+      expect(error.code).not.toBe(0)
+      expect(error.stderr).toMatch(/--snapshot.*--epic/i)
+    }
+  })
+})
+
+describe("CLI e2e — epic mode", () => {
+  let tmpDir: string
+  let server: Server
+  let serverPort: number
+
+  const jiraIssues = [
+    {
+      key: "PROJ-1",
+      fields: {
+        created: "2025-01-01T00:00:00.000+0000",
+        resolutiondate: "2025-01-10T00:00:00.000+0000",
+        status: { name: "Done" },
+        issuetype: { name: "Story" },
+        labels: ["backend"],
+        customfield_10024: 5,
+      },
+    },
+    {
+      key: "PROJ-2",
+      fields: {
+        created: "2025-01-03T00:00:00.000+0000",
+        resolutiondate: null,
+        status: { name: "In Progress" },
+        issuetype: { name: "Story" },
+        labels: [],
+        customfield_10024: 3,
+      },
+    },
+  ]
+
+  beforeEach(async () => {
+    tmpDir = await mkdtemp(join(tmpdir(), "cli-epic-e2e-"))
+
+    server = createServer((req, res) => {
+      let body = ""
+      req.on("data", (chunk: Buffer) => { body += chunk.toString() })
+      req.on("end", () => {
+        const auth = req.headers.authorization
+        if (!auth || auth !== `Basic ${btoa("alice@acme.com:secret-token")}`) {
+          res.writeHead(401, { "Content-Type": "application/json" })
+          res.end(JSON.stringify({ message: "Unauthorized" }))
+          return
+        }
+
+        res.writeHead(200, { "Content-Type": "application/json" })
+        res.end(
+          JSON.stringify({
+            startAt: 0,
+            maxResults: 50,
+            total: jiraIssues.length,
+            issues: jiraIssues,
+          }),
+        )
+      })
+    })
+
+    await new Promise<void>((resolve) => {
+      server.listen(0, "127.0.0.1", resolve)
+    })
+    const addr = server.address() as { port: number }
+    serverPort = addr.port
+  })
+
+  afterEach(async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+    await rm(tmpDir, { recursive: true })
+  })
+
+  const cliPath = join(import.meta.dirname!, "..", "src", "cli.ts")
+  const run = (args: string[], env?: Record<string, string>) =>
+    execFileAsync("npx", ["tsx", cliPath, ...args], {
+      timeout: 30_000,
+      env: { ...process.env, ...env },
+    })
+
+  test("forecast run --epic produces run-dir with all four artifacts", async () => {
+    const outDir = join(tmpDir, "projections")
+    const { stdout } = await run([
+      "run",
+      "--epic", "PROJ-42",
+      "--start", "2025-01-01",
+      "--end", "2025-02-28",
+      "--observation-start", "2025-01-01",
+      "--observation-end", "2025-01-20",
+      "--jira-base-url", `http://127.0.0.1:${serverPort}`,
+      "--jira-email", "alice@acme.com",
+      "--jira-token", "secret-token",
+      "--out", outDir,
+    ])
+
+    const runDir = stdout.trim()
+    expect(runDir).toBeTruthy()
+
+    const files = (await readdir(runDir)).sort()
+    expect(files).toEqual(["projection.csv", "run.json", "snapshot.json", "viewer.html"])
+  })
+
+  test("snapshot.json contains fetched items with correct source metadata", async () => {
+    const outDir = join(tmpDir, "projections")
+    const { stdout } = await run([
+      "run",
+      "--epic", "PROJ-42",
+      "--start", "2025-01-01",
+      "--end", "2025-02-28",
+      "--observation-start", "2025-01-01",
+      "--observation-end", "2025-01-20",
+      "--jira-base-url", `http://127.0.0.1:${serverPort}`,
+      "--jira-email", "alice@acme.com",
+      "--jira-token", "secret-token",
+      "--out", outDir,
+    ])
+
+    const runDir = stdout.trim()
+    const snapshot = JSON.parse(await readFile(join(runDir, "snapshot.json"), "utf-8"))
+    expect(snapshot.version).toBe("v1")
+    expect(snapshot.source.type).toBe("jira-epic")
+    expect(snapshot.source.epicKey).toBe("PROJ-42")
+    expect(snapshot.source.effortFieldId).toBe("customfield_10024")
+    expect(snapshot.items).toHaveLength(2)
+    expect(snapshot.items[0].id).toBe("PROJ-1")
+    expect(snapshot.items[1].id).toBe("PROJ-2")
+  })
+
+  test("auth resolves from env vars", async () => {
+    const outDir = join(tmpDir, "projections")
+    const { stdout } = await run(
+      [
+        "run",
+        "--epic", "PROJ-42",
+        "--start", "2025-01-01",
+        "--end", "2025-02-28",
+        "--observation-start", "2025-01-01",
+        "--observation-end", "2025-01-20",
+        "--out", outDir,
+      ],
+      {
+        JIRA_BASE_URL: `http://127.0.0.1:${serverPort}`,
+        JIRA_EMAIL: "alice@acme.com",
+        JIRA_TOKEN: "secret-token",
+      },
+    )
+
+    const runDir = stdout.trim()
+    expect(runDir).toBeTruthy()
+    const files = await readdir(runDir)
+    expect(files).toContain("snapshot.json")
+  })
+
+  test("missing auth prints actionable error", async () => {
+    try {
+      await run([
+        "run",
+        "--epic", "PROJ-42",
+        "--start", "2025-01-01",
+        "--end", "2025-02-28",
+      ])
+      expect.unreachable("should have thrown")
+    } catch (error: any) {
+      expect(error.code).not.toBe(0)
+      expect(error.stderr).toMatch(/jira-base-url.*JIRA_BASE_URL/i)
+    }
   })
 })

@@ -3,6 +3,7 @@ import { Command } from "commander"
 import { readSnapshot } from "./sources/snapshot/snapshot.ts"
 import { runForecast, type ForecastSource } from "./run-forecast.ts"
 import { parseRunOptions } from "./cli/parse-options.ts"
+import { JiraEpicSource } from "./sources/jira/epic.ts"
 
 const program = new Command()
 
@@ -14,7 +15,8 @@ program
 program
   .command("run")
   .description("Run a projection from a snapshot or source")
-  .requiredOption("--snapshot <path>", "path to a snapshot JSON file")
+  .option("--snapshot <path>", "path to a snapshot JSON file")
+  .option("--epic <key>", "Jira epic key (e.g. PROJ-42)")
   .requiredOption("--start <date>", "display window start date (YYYY-MM-DD)")
   .requiredOption("--end <date>", "display window end date (YYYY-MM-DD)")
   .option("--observation-start <date>", "observation window start date (YYYY-MM-DD)")
@@ -25,12 +27,20 @@ program
   .option("--exclude-status <status...>", "exclude items with these statuses (repeatable)")
   .option("--out <dir>", "output directory for run artifacts")
   .option("--label <label>", "human-readable label for the run directory")
+  .option("--jira-base-url <url>", "Jira instance base URL")
+  .option("--jira-email <email>", "Jira account email")
+  .option("--jira-token <token>", "Jira API token")
+  .option("--effort-field-id <id>", "Jira custom field ID for effort/story points")
   .action(async (rawOpts) => {
     try {
-      const opts = parseRunOptions(rawOpts)
+      const opts = parseRunOptions(rawOpts, process.env)
 
-      const source: ForecastSource = {
-        fetch: () => readSnapshot(opts.snapshotPath),
+      const src = opts.source
+      let source: ForecastSource
+      if (src.kind === "snapshot") {
+        source = { fetch: () => readSnapshot(src.path) }
+      } else {
+        source = JiraEpicSource(src.epicKey, src.jiraConfig)
       }
 
       const result = await runForecast({

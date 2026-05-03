@@ -1,5 +1,7 @@
 export type { WorkItem, SnapshotSource, Snapshot } from "./types.ts"
 export { readSnapshot, writeSnapshot } from "./sources/snapshot/snapshot.ts"
+export { jiraSearch, JiraEpicSource, mapJiraIssueToWorkItem } from "./sources/jira/index.ts"
+export type { JiraConfig, JiraEpicConfig } from "./sources/jira/index.ts"
 export { computeProjection } from "./engine/index.ts"
 export type { DateWindow, ProjectionResult, Intersection } from "./engine/types.ts"
 export { applyFilters } from "./classifier/index.ts"

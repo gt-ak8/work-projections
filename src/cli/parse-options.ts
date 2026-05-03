@@ -1,8 +1,17 @@
 import type { DateWindow } from "../engine/types.ts"
 import type { DeclarativeFilter } from "../classifier/index.ts"
+import type { JiraEpicConfig } from "../sources/jira/epic.ts"
+
+export type SnapshotSourceOption = { kind: "snapshot"; path: string }
+export type EpicSourceOption = {
+  kind: "epic"
+  epicKey: string
+  jiraConfig: JiraEpicConfig
+}
+export type SourceOption = SnapshotSourceOption | EpicSourceOption
 
 export type ParsedRunOptions = {
-  snapshotPath: string
+  source: SourceOption
   displayWindow: DateWindow
   observationWindow: DateWindow
   defaultEffort: number
@@ -12,7 +21,12 @@ export type ParsedRunOptions = {
 }
 
 type RawRunOptions = {
-  snapshot: string
+  snapshot?: string
+  epic?: string
+  jiraBaseUrl?: string
+  jiraEmail?: string
+  jiraToken?: string
+  effortFieldId?: string
   start: string
   end: string
   observationStart?: string
@@ -38,7 +52,76 @@ function todayUtc(): Date {
   return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()))
 }
 
-export function parseRunOptions(raw: RawRunOptions): ParsedRunOptions {
+function resolveAuth(
+  flag: string | undefined,
+  envVar: string | undefined,
+  name: string,
+  envName: string,
+): string {
+  const value = flag ?? envVar
+  if (!value) {
+    throw new Error(
+      `Missing Jira auth: provide --${name} or set ${envName} environment variable`,
+    )
+  }
+  return value
+}
+
+function parseSource(
+  raw: RawRunOptions,
+  env: Record<string, string | undefined>,
+): SourceOption {
+  if (raw.snapshot && raw.epic) {
+    throw new Error("--snapshot and --epic are mutually exclusive")
+  }
+
+  if (!raw.snapshot && !raw.epic) {
+    throw new Error(
+      "One source is required: provide --snapshot <path> or --epic <key>",
+    )
+  }
+
+  if (raw.snapshot) {
+    return { kind: "snapshot", path: raw.snapshot }
+  }
+
+  const baseUrl = resolveAuth(
+    raw.jiraBaseUrl,
+    env.JIRA_BASE_URL,
+    "jira-base-url",
+    "JIRA_BASE_URL",
+  )
+  const email = resolveAuth(
+    raw.jiraEmail,
+    env.JIRA_EMAIL,
+    "jira-email",
+    "JIRA_EMAIL",
+  )
+  const token = resolveAuth(
+    raw.jiraToken,
+    env.JIRA_TOKEN,
+    "jira-token",
+    "JIRA_TOKEN",
+  )
+
+  return {
+    kind: "epic",
+    epicKey: raw.epic!,
+    jiraConfig: {
+      baseUrl,
+      email,
+      token,
+      effortFieldId: raw.effortFieldId ?? "customfield_10024",
+    },
+  }
+}
+
+export function parseRunOptions(
+  raw: RawRunOptions,
+  env: Record<string, string | undefined> = {},
+): ParsedRunOptions {
+  const source = parseSource(raw, env)
+
   const start = parseDate(raw.start, "start")
   const end = parseDate(raw.end, "end")
 
@@ -68,7 +151,7 @@ export function parseRunOptions(raw: RawRunOptions): ParsedRunOptions {
   }
 
   return {
-    snapshotPath: raw.snapshot,
+    source,
     displayWindow: { start, end },
     observationWindow: { start: observationStart, end: observationEnd },
     defaultEffort,
