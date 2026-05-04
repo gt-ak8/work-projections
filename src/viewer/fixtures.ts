@@ -4,8 +4,7 @@ function generateSampleSeries(): ProjectionRow[] {
   const rows: ProjectionRow[] = [];
   const start = new Date("2026-03-15");
   const end = new Date("2026-05-15");
-  const totalDays =
-    (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24);
+  const totalDays = (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24);
 
   for (let i = 0; i <= totalDays; i++) {
     const date = new Date(start);

@@ -1,19 +1,13 @@
-export function makeSearchResponse(
-  issues: Array<{ key: string; fields: Record<string, unknown> }>,
-  opts: { nextPageToken?: string } = {},
-) {
+export function makeSearchResponse(issues: Array<{ key: string; fields: Record<string, unknown> }>, opts: { nextPageToken?: string } = {}) {
   const response: {
-    issues: typeof issues
-    nextPageToken?: string
-  } = { issues }
-  if (opts.nextPageToken) response.nextPageToken = opts.nextPageToken
-  return response
+    issues: typeof issues;
+    nextPageToken?: string;
+  } = { issues };
+  if (opts.nextPageToken) response.nextPageToken = opts.nextPageToken;
+  return response;
 }
 
-export function jiraIssue(
-  key: string,
-  overrides: Record<string, unknown> = {},
-): { key: string; fields: Record<string, unknown> } {
+export function jiraIssue(key: string, overrides: Record<string, unknown> = {}): { key: string; fields: Record<string, unknown> } {
   return {
     key,
     fields: {
@@ -25,5 +19,5 @@ export function jiraIssue(
       customfield_10024: 5,
       ...overrides,
     },
-  }
+  };
 }

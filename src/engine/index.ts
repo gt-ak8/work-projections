@@ -1,4 +1,4 @@
-export { computeProjection } from "./compute-projection.ts"
+export { computeProjection } from "./compute-projection.ts";
 export type {
   WorkItem,
   DateWindow,
@@ -7,4 +7,4 @@ export type {
   RegressionDayPoint,
   Intersection,
   ProjectionResult,
-} from "./types.ts"
+} from "./types.ts";

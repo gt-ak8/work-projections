@@ -1,52 +1,51 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
-import { JiraKeysSource } from "./keys.ts"
-import { makeSearchResponse, jiraIssue } from "./jira-test-helpers.ts"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { jiraIssue, makeSearchResponse } from "./jira-test-helpers.ts";
+import { JiraKeysSource } from "./keys.ts";
 
 const jiraConfig = {
   baseUrl: "https://acme.atlassian.net",
   email: "alice@acme.com",
   token: "secret-token",
-}
+};
 
 describe("JiraKeysSource", () => {
-  let fetchSpy: ReturnType<typeof vi.fn>
+  let fetchSpy: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
-    fetchSpy = vi.fn()
-    vi.stubGlobal("fetch", fetchSpy)
-  })
+    fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+  });
 
   afterEach(() => {
-    vi.unstubAllGlobals()
-  })
+    vi.unstubAllGlobals();
+  });
 
   it("returns a ForecastSource with a fetch method", () => {
-    const source = JiraKeysSource(["PROJ-1", "PROJ-2"], jiraConfig)
-    expect(typeof source.fetch).toBe("function")
-  })
+    const source = JiraKeysSource(["PROJ-1", "PROJ-2"], jiraConfig);
+    expect(typeof source.fetch).toBe("function");
+  });
 
   it("builds JQL from issue keys using key in (...)", async () => {
     fetchSpy.mockResolvedValueOnce({
       ok: true,
-      json: async () =>
-        makeSearchResponse([jiraIssue("PROJ-1"), jiraIssue("PROJ-2")]),
-    })
+      json: async () => makeSearchResponse([jiraIssue("PROJ-1"), jiraIssue("PROJ-2")]),
+    });
 
-    await JiraKeysSource(["PROJ-1", "PROJ-2"], jiraConfig).fetch()
+    await JiraKeysSource(["PROJ-1", "PROJ-2"], jiraConfig).fetch();
 
-    const body = JSON.parse(fetchSpy.mock.calls[0]![1].body)
-    expect(body.jql).toBe("key in (PROJ-1, PROJ-2)")
-  })
+    const body = JSON.parse(fetchSpy.mock.calls[0]?.[1].body);
+    expect(body.jql).toBe("key in (PROJ-1, PROJ-2)");
+  });
 
   it("maps Jira issues to WorkItems", async () => {
     fetchSpy.mockResolvedValueOnce({
       ok: true,
       json: async () => makeSearchResponse([jiraIssue("PROJ-1")]),
-    })
+    });
 
-    const snapshot = await JiraKeysSource(["PROJ-1"], jiraConfig).fetch()
+    const snapshot = await JiraKeysSource(["PROJ-1"], jiraConfig).fetch();
 
-    expect(snapshot.items).toHaveLength(1)
+    expect(snapshot.items).toHaveLength(1);
     expect(snapshot.items[0]).toEqual({
       id: "PROJ-1",
       createdAt: new Date("2025-01-10T08:00:00.000+0000"),
@@ -55,29 +54,26 @@ describe("JiraKeysSource", () => {
       type: "Story",
       labels: ["backend"],
       effort: 5,
-    })
-  })
+    });
+  });
 
   it("returns correct snapshot metadata with type jira-keys", async () => {
     fetchSpy.mockResolvedValueOnce({
       ok: true,
       json: async () => makeSearchResponse([jiraIssue("PROJ-1")]),
-    })
+    });
 
-    const snapshot = await JiraKeysSource(
-      ["PROJ-1", "PROJ-2"],
-      jiraConfig,
-    ).fetch()
+    const snapshot = await JiraKeysSource(["PROJ-1", "PROJ-2"], jiraConfig).fetch();
 
-    expect(snapshot.version).toBe("v1")
-    expect(snapshot.fetchedAt).toBeInstanceOf(Date)
+    expect(snapshot.version).toBe("v1");
+    expect(snapshot.fetchedAt).toBeInstanceOf(Date);
     expect(snapshot.source).toEqual({
       type: "jira-keys",
       keys: ["PROJ-1", "PROJ-2"],
       jiraInstance: "https://acme.atlassian.net",
       effortFieldId: "customfield_10024",
-    })
-  })
+    });
+  });
 
   it("uses custom effortFieldId when provided", async () => {
     fetchSpy.mockResolvedValueOnce({
@@ -89,31 +85,31 @@ describe("JiraKeysSource", () => {
             customfield_99999: 13,
           }),
         ]),
-    })
+    });
 
     const snapshot = await JiraKeysSource(["PROJ-1"], {
       ...jiraConfig,
       effortFieldId: "customfield_99999",
-    }).fetch()
+    }).fetch();
 
-    expect(snapshot.items[0]!.effort).toBe(13)
-    expect(snapshot.source.effortFieldId).toBe("customfield_99999")
-  })
+    expect(snapshot.items[0]?.effort).toBe(13);
+    expect(snapshot.source.effortFieldId).toBe("customfield_99999");
+  });
 
   it("requests the fields needed by jira-mapper", async () => {
     fetchSpy.mockResolvedValueOnce({
       ok: true,
       json: async () => makeSearchResponse([]),
-    })
+    });
 
-    await JiraKeysSource(["PROJ-1"], jiraConfig).fetch()
+    await JiraKeysSource(["PROJ-1"], jiraConfig).fetch();
 
-    const body = JSON.parse(fetchSpy.mock.calls[0]![1].body)
-    expect(body.fields).toContain("created")
-    expect(body.fields).toContain("resolutiondate")
-    expect(body.fields).toContain("status")
-    expect(body.fields).toContain("issuetype")
-    expect(body.fields).toContain("labels")
-    expect(body.fields).toContain("customfield_10024")
-  })
-})
+    const body = JSON.parse(fetchSpy.mock.calls[0]?.[1].body);
+    expect(body.fields).toContain("created");
+    expect(body.fields).toContain("resolutiondate");
+    expect(body.fields).toContain("status");
+    expect(body.fields).toContain("issuetype");
+    expect(body.fields).toContain("labels");
+    expect(body.fields).toContain("customfield_10024");
+  });
+});

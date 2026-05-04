@@ -4,15 +4,17 @@
   "type": "module",
   "private": true,
   "bin": {
-    "forecast": "src/cli.ts"
+    "forecast": "dist/cli.js"
+  },
+  "files": ["dist"],
+  "engines": {
+    "node": ">=22"
   },
   "devDependencies": {
+    "@biomejs/biome": "^1.9.4",
     "@types/bun": "latest",
-    "tsx": "^4.21.0",
+    "typescript": "^5",
     "vitest": "^4.1.5"
-  },
-  "peerDependencies": {
-    "typescript": "^5"
   },
   "dependencies": {
     "@ai-hero/sandcastle": "^0.5.7",
@@ -22,7 +24,10 @@
     "sandcastle:setup": "umask 077 && security find-generic-password -s 'Claude Code-credentials' -w > .sandcastle/credentials.json.tmp && mv .sandcastle/credentials.json.tmp .sandcastle/credentials.json && jq '{hasCompletedOnboarding:true,theme:\"dark\",bypassPermissionsModeAccepted:true,projects:{\"/home/agent/workspace\":{hasTrustDialogAccepted:true,hasCompletedProjectOnboarding:true}}}' ~/.claude.json > .sandcastle/claude.json",
     "sandcastle:interactive": "bunx tsx .sandcastle/interact.ts",
     "sandcastle:run": "bun run sandcastle:setup && bunx tsx .sandcastle/main.ts",
-    "forecast": "tsx src/cli.ts",
+    "prepare": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "biome check",
+    "format": "biome check --write",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   }

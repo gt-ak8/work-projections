@@ -8,18 +8,24 @@ You get back a self-contained run directory: a frozen snapshot of the Jira fetch
 
 ## Usage
 
-Requires [Bun](https://bun.sh). Install dependencies:
+**Prerequisite:** Node >= 22 (no Bun required for end users).
+
+Install globally:
 
 ```bash
-bun install
+npm install -g github:gt-ak8/work-projections
+# or
+bun install -g github:gt-ak8/work-projections
 ```
+
+To update, re-run the install command.
 
 ### CLI
 
 One-time, save your Jira credentials to `~/.config/forecast/config.json` (mode `0600`):
 
 ```bash
-bun run src/cli.ts setup
+forecast setup
 ```
 
 Or set `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_TOKEN` env vars instead — useful in CI.
@@ -27,7 +33,7 @@ Or set `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_TOKEN` env vars instead — useful i
 Run a projection:
 
 ```bash
-bun run src/cli.ts run \
+forecast run \
     --epic A8-8564 \
     --start 2025-01-01 \
     --end 2025-12-31 \
@@ -44,12 +50,12 @@ The run lands at `projections/<timestamp>/` containing:
 Open the chart:
 
 ```bash
-bun run src/cli.ts view projections/2025-06-01_14-23-11/
+forecast view projections/2025-06-01_14-23-11/
 ```
 
-Re-project past data without re-fetching: `bun run src/cli.ts run --snapshot projections/.../snapshot.json --start … --end …`
+Re-project past data without re-fetching: `forecast run --snapshot projections/.../snapshot.json --start … --end …`
 
-Run `bun run src/cli.ts run --help` for the full flag list.
+Run `forecast run --help` for the full flag list.
 
 ### Programmatic API
 

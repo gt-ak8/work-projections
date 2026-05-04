@@ -3,5 +3,5 @@ export {
   writeConfig,
   resolveConfigPath,
   checkConfigPermissions,
-} from "./config.ts"
-export type { ForecastConfig } from "./config.ts"
+} from "./config.ts";
+export type { ForecastConfig } from "./config.ts";
