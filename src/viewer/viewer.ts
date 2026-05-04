@@ -123,6 +123,15 @@ export function renderViewer(projection: Projection): string {
     color: var(--ink);
     word-break: break-word;
   }
+  .header__subtitle {
+    margin-top: 6px;
+    font-family: "Geist", sans-serif;
+    font-weight: 500;
+    font-size: 16px;
+    line-height: 1.3;
+    color: var(--ink-soft);
+    word-break: break-word;
+  }
   .header__right {
     display: flex; flex-direction: column; gap: 4px;
     align-items: flex-end; min-width: 200px;
@@ -276,6 +285,7 @@ export function renderViewer(projection: Projection): string {
         ${sourceParts.provenance ? `<span class="pill pill--soft">${escapeHtml(sourceParts.provenance)}</span>` : ""}
       </div>
       <h1 class="header__title">${escapeHtml(sourceParts.subject)}</h1>
+      ${sourceParts.subtitle ? `<div class="header__subtitle">${escapeHtml(sourceParts.subtitle)}</div>` : ""}
     </div>
     <div class="header__right">
       <span class="header__intersection-label">Projected completion</span>
@@ -331,9 +341,9 @@ export function renderViewer(projection: Projection): string {
           ctx.stroke();
           if (label) {
             ctx.fillStyle = color;
-            ctx.font = "500 10px 'Geist Mono', ui-monospace, monospace";
+            ctx.font = "500 13px 'Geist Mono', ui-monospace, monospace";
             ctx.textAlign = "center";
-            ctx.fillText(label, cx, u.bbox.top - 6);
+            ctx.fillText(label, cx, u.bbox.top - 8);
           }
           ctx.restore();
         }]
@@ -363,9 +373,9 @@ export function renderViewer(projection: Projection): string {
           ctx.lineWidth = 1.5;
           ctx.stroke();
           ctx.fillStyle = "#dc2626";
-          ctx.font = "500 11px 'Geist Mono', ui-monospace, monospace";
+          ctx.font = "600 13px 'Geist Mono', ui-monospace, monospace";
           ctx.textAlign = "left";
-          ctx.fillText(dateLabel + "  ·  " + effort + " pts", cx + 12, cy - 8);
+          ctx.fillText(dateLabel + "  ·  " + effort + " pts", cx + 12, cy - 10);
           ctx.restore();
         }]
       }
@@ -466,11 +476,16 @@ export function renderViewer(projection: Projection): string {
 </html>`;
 }
 
-type SourceParts = { kind: string; subject: string; provenance?: string };
+type SourceParts = { kind: string; subject: string; subtitle?: string; provenance?: string };
 
 function formatSource(source: Projection["source"]): SourceParts {
   if (source.epicKey) {
-    return { kind: "jira-epic", subject: source.epicKey, provenance: source.jiraInstance };
+    return {
+      kind: "jira-epic",
+      subject: source.epicKey,
+      subtitle: source.epicName,
+      provenance: source.jiraInstance,
+    };
   }
   if (source.jql) {
     return { kind: "jql", subject: source.jql, provenance: source.jiraInstance };

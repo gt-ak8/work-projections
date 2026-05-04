@@ -19,6 +19,7 @@ export type AppliedFilter = {
 export type SourceDescriptor = {
   type: string;
   epicKey?: string;
+  epicName?: string;
   jql?: string;
   keys?: string[];
   jiraInstance?: string;

@@ -37,6 +37,7 @@ export const sampleProjection: Projection = {
   source: {
     type: "jira-epic",
     epicKey: "PROJ-100",
+    epicName: "Migrate billing to event-driven pipeline",
     jiraInstance: "https://acme.atlassian.net",
     effortFieldId: "customfield_10024",
   },
