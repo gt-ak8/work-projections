@@ -1,19 +1,19 @@
-import type { RunConfig, Projection } from "./types.ts";
+import type { Projection } from "./types.ts";
 
-export function renderViewer(runConfig: RunConfig, projection: Projection): string {
-  const { source, displayWindow, observationWindow, filters, intersection, computedAt, version } = runConfig;
+export function renderViewer(projection: Projection): string {
+  const { source, displayWindow, observationWindow, filters, intersection, computedAt, version, series } = projection;
 
   const sourceParts = formatSource(source);
   const filterSummary = formatFilters(filters);
   const intersectionInPast = intersection?.flags.includes("intersection_in_past") ?? false;
   const intersectionOutOfView = intersection?.flags.includes("intersection_out_of_view") ?? false;
 
-  const dates = projection.map((r) => r.date);
-  const timestamps = projection.map((r) => dateToUnixSeconds(r.date));
-  const doneEffort = projection.map((r) => r.done_effort);
-  const totalEffort = projection.map((r) => r.total_effort);
-  const doneTrend = projection.map((r) => r.done_trend);
-  const totalTrend = projection.map((r) => r.total_trend);
+  const dates = series.map((r) => r.date);
+  const timestamps = series.map((r) => dateToUnixSeconds(r.date));
+  const doneEffort = series.map((r) => r.doneEffort);
+  const totalEffort = series.map((r) => r.totalEffort);
+  const doneTrend = series.map((r) => r.doneTrend);
+  const totalTrend = series.map((r) => r.totalTrend);
 
   const observationEndTs = dateToUnixSeconds(observationWindow.end);
   const intersectionTs = intersection ? dateToUnixSeconds(intersection.date) : null;
@@ -301,7 +301,7 @@ export function renderViewer(runConfig: RunConfig, projection: Projection): stri
     <span class="meta__sep" aria-hidden="true"></span>
     <div class="meta__cell"><span class="meta__label">Version</span><span class="meta__value">${escapeHtml(version)}</span></div>
     <span class="meta__sep" aria-hidden="true"></span>
-    <div class="meta__cell"><span class="meta__label">Datapoints</span><span class="meta__value">${projection.length}</span></div>
+    <div class="meta__cell"><span class="meta__label">Datapoints</span><span class="meta__value">${series.length}</span></div>
   </div>
   ${warningBanner}<div class="chart-area">
     <div class="chart-frame">
@@ -474,7 +474,7 @@ export function renderViewer(runConfig: RunConfig, projection: Projection): stri
 
 type SourceParts = { kind: string; subject: string; provenance?: string };
 
-function formatSource(source: RunConfig["source"]): SourceParts {
+function formatSource(source: Projection["source"]): SourceParts {
   if (source.epicKey) {
     return { kind: "jira-epic", subject: source.epicKey, provenance: source.jiraInstance };
   }
@@ -490,7 +490,7 @@ function formatSource(source: RunConfig["source"]): SourceParts {
   return { kind: source.type, subject: source.type };
 }
 
-function formatFilters(filters: RunConfig["filters"]): string {
+function formatFilters(filters: Projection["filters"]): string {
   if (filters.length === 0) return "";
   return filters
     .map((f) => `${f.dimension}: ${f.excluded.join(", ")}`)

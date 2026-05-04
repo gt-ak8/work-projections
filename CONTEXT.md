@@ -68,7 +68,7 @@ _Avoid_: output dir, results folder.
 >
 > **Engineer**: "What if the **intersection** is in the past?"
 >
-> **Designer**: "It's still reported in `run.json`, but the **viewer** flags it as suspicious — it usually means the data is noisy or the **observation window** is unrepresentative."
+> **Designer**: "It's still reported in `projection.json`, but the **viewer** flags it as suspicious — it usually means the data is noisy or the **observation window** is unrepresentative."
 
 ## Flagged ambiguities
 

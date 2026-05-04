@@ -2,7 +2,7 @@ import { describe, test, expect } from "vitest"
 import { mkdtemp, rm, readFile, readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
-import { writeRunArtifacts, buildRunDirName, toCsv, type RunManifest } from "./output.ts"
+import { writeRunArtifacts, buildRunDirName } from "./output.ts"
 import type { Snapshot } from "../types.ts"
 import type { Projection } from "../viewer/types.ts"
 
@@ -38,7 +38,7 @@ function makeSnapshot(): Snapshot {
   }
 }
 
-function makeRunManifest(): RunManifest {
+function makeProjection(): Projection {
   return {
     version: "v1",
     computedAt: "2025-04-20T14:30:00.000Z",
@@ -52,21 +52,17 @@ function makeRunManifest(): RunManifest {
     observationWindow: { start: "2025-04-01", end: "2025-04-15" },
     filters: [{ dimension: "label", excluded: ["deprecated"] }],
     defaultEffort: 1,
-    snapshotPath: "snapshot.json",
     intersection: {
       date: "2025-05-10",
       effort: 72,
       flags: [],
     },
+    series: [
+      { date: "2025-03-01", doneEffort: 0, totalEffort: 5, todoEffort: 5, doneTrend: 0.5, totalTrend: 5.1 },
+      { date: "2025-03-02", doneEffort: 0, totalEffort: 5, todoEffort: 5, doneTrend: 1.0, totalTrend: 5.2 },
+      { date: "2025-03-03", doneEffort: 2, totalEffort: 8, todoEffort: 6, doneTrend: 1.5, totalTrend: 5.3 },
+    ],
   }
-}
-
-function makeProjection(): Projection {
-  return [
-    { date: "2025-03-01", done_effort: 0, total_effort: 5, todo_effort: 5, done_trend: 0.5, total_trend: 5.1 },
-    { date: "2025-03-02", done_effort: 0, total_effort: 5, todo_effort: 5, done_trend: 1.0, total_trend: 5.2 },
-    { date: "2025-03-03", done_effort: 2, total_effort: 8, todo_effort: 6, done_trend: 1.5, total_trend: 5.3 },
-  ]
 }
 
 async function withTempDir(fn: (dir: string) => Promise<void>) {
@@ -99,72 +95,63 @@ describe("buildRunDirName", () => {
   })
 })
 
-describe("toCsv", () => {
-  test("writes header line followed by data rows", () => {
-    const projection = makeProjection()
-    const csv = toCsv(projection)
-    const lines = csv.trimEnd().split("\n")
-
-    expect(lines[0]).toBe("date,done_effort,total_effort,todo_effort,done_trend,total_trend")
-    expect(lines).toHaveLength(4) // header + 3 rows
-  })
-
-  test("writes ISO date and full-precision floats", () => {
-    const projection: Projection = [
-      { date: "2025-03-01", done_effort: 1.123456789012345, total_effort: 2.987654321, todo_effort: 1.864197531987655, done_trend: 0.111111111111111, total_trend: 3.333333333333333 },
-    ]
-    const csv = toCsv(projection)
-    const dataLine = csv.trimEnd().split("\n")[1]!
-
-    expect(dataLine).toContain("1.123456789012345")
-    expect(dataLine).toContain("2.987654321")
-    expect(dataLine).toContain("0.111111111111111")
-    expect(dataLine).toContain("3.333333333333333")
-  })
-
-  test("ends with a newline", () => {
-    const csv = toCsv(makeProjection())
-    expect(csv.endsWith("\n")).toBe(true)
-  })
-})
-
 describe("writeRunArtifacts", () => {
-  test("creates run-dir and writes exactly four artifacts", () =>
+  test("creates run-dir and writes exactly three artifacts", () =>
     withTempDir(async (outDir) => {
       const runDir = await writeRunArtifacts({
         outDir,
         runDirName: "2025-04-20_14-30-45",
         snapshot: makeSnapshot(),
-        runManifest: makeRunManifest(),
         projection: makeProjection(),
         viewerHtml: "<html>test</html>",
       })
 
       const files = (await readdir(runDir)).sort()
-      expect(files).toEqual(["projection.csv", "run.json", "snapshot.json", "viewer.html"])
+      expect(files).toEqual(["projection.json", "snapshot.json", "viewer.html"])
     }))
 
-  test("run.json contains valid JSON with required fields", () =>
+  test("projection.json contains valid JSON with all required fields", () =>
     withTempDir(async (outDir) => {
-      const manifest = makeRunManifest()
+      const projection = makeProjection()
       const runDir = await writeRunArtifacts({
         outDir,
         runDirName: "test-run",
         snapshot: makeSnapshot(),
-        runManifest: manifest,
+        projection,
+        viewerHtml: "<html></html>",
+      })
+
+      const raw = JSON.parse(await readFile(join(runDir, "projection.json"), "utf-8"))
+      expect(raw.version).toBe("v1")
+      expect(raw.computedAt).toBe(projection.computedAt)
+      expect(raw.displayWindow).toEqual(projection.displayWindow)
+      expect(raw.observationWindow).toEqual(projection.observationWindow)
+      expect(raw.filters).toEqual(projection.filters)
+      expect(raw.defaultEffort).toBe(1)
+      expect(raw.intersection).toEqual(projection.intersection)
+      expect(raw.series).toHaveLength(3)
+      expect(raw).not.toHaveProperty("snapshotPath")
+    }))
+
+  test("projection.json series rows use camelCase keys", () =>
+    withTempDir(async (outDir) => {
+      const runDir = await writeRunArtifacts({
+        outDir,
+        runDirName: "test-camel",
+        snapshot: makeSnapshot(),
         projection: makeProjection(),
         viewerHtml: "<html></html>",
       })
 
-      const raw = JSON.parse(await readFile(join(runDir, "run.json"), "utf-8"))
-      expect(raw.version).toBe("v1")
-      expect(raw.computedAt).toBe(manifest.computedAt)
-      expect(raw.displayWindow).toEqual(manifest.displayWindow)
-      expect(raw.observationWindow).toEqual(manifest.observationWindow)
-      expect(raw.filters).toEqual(manifest.filters)
-      expect(raw.defaultEffort).toBe(1)
-      expect(raw.snapshotPath).toBe("snapshot.json")
-      expect(raw.intersection).toEqual(manifest.intersection)
+      const raw = JSON.parse(await readFile(join(runDir, "projection.json"), "utf-8"))
+      const row = raw.series[0]
+      expect(row).toHaveProperty("doneEffort")
+      expect(row).toHaveProperty("totalEffort")
+      expect(row).toHaveProperty("todoEffort")
+      expect(row).toHaveProperty("doneTrend")
+      expect(row).toHaveProperty("totalTrend")
+      expect(row).not.toHaveProperty("done_effort")
+      expect(row).not.toHaveProperty("total_effort")
     }))
 
   test("snapshot.json round-trips through readSnapshot", () =>
@@ -176,7 +163,6 @@ describe("writeRunArtifacts", () => {
         outDir,
         runDirName: "test-snap",
         snapshot: original,
-        runManifest: makeRunManifest(),
         projection: makeProjection(),
         viewerHtml: "<html></html>",
       })
@@ -187,24 +173,6 @@ describe("writeRunArtifacts", () => {
       expect(restored.items[0]!.id).toBe("PROJ-100")
     }))
 
-  test("projection.csv has header + one row per projection entry", () =>
-    withTempDir(async (outDir) => {
-      const projection = makeProjection()
-      const runDir = await writeRunArtifacts({
-        outDir,
-        runDirName: "test-csv",
-        snapshot: makeSnapshot(),
-        runManifest: makeRunManifest(),
-        projection,
-        viewerHtml: "<html></html>",
-      })
-
-      const csv = await readFile(join(runDir, "projection.csv"), "utf-8")
-      const lines = csv.trimEnd().split("\n")
-      expect(lines[0]).toBe("date,done_effort,total_effort,todo_effort,done_trend,total_trend")
-      expect(lines).toHaveLength(projection.length + 1)
-    }))
-
   test("viewer.html is written as-is", () =>
     withTempDir(async (outDir) => {
       const html = "<!doctype html><html><body>viewer</body></html>"
@@ -212,7 +180,6 @@ describe("writeRunArtifacts", () => {
         outDir,
         runDirName: "test-viewer",
         snapshot: makeSnapshot(),
-        runManifest: makeRunManifest(),
         projection: makeProjection(),
         viewerHtml: html,
       })
@@ -227,7 +194,6 @@ describe("writeRunArtifacts", () => {
         outDir,
         runDirName: "2025-04-20_14-30-45_my-label",
         snapshot: makeSnapshot(),
-        runManifest: makeRunManifest(),
         projection: makeProjection(),
         viewerHtml: "<html></html>",
       })

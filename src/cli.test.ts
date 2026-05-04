@@ -254,7 +254,7 @@ describe("CLI e2e", () => {
     expect(runDir).toBeTruthy()
 
     const files = (await readdir(runDir)).sort()
-    expect(files).toEqual(["projection.csv", "run.json", "snapshot.json", "viewer.html"])
+    expect(files).toEqual(["projection.json", "snapshot.json", "viewer.html"])
   })
 
   test("forecast run exits 0 on success", async () => {
@@ -301,8 +301,8 @@ describe("CLI e2e", () => {
     ])
 
     const runDir = stdout.trim()
-    const runJson = JSON.parse(await readFile(join(runDir, "run.json"), "utf-8"))
-    expect(runJson.filters).toEqual([{ dimension: "label", excluded: ["deprecated"] }])
+    const proj = JSON.parse(await readFile(join(runDir, "projection.json"), "utf-8"))
+    expect(proj.filters).toEqual([{ dimension: "label", excluded: ["deprecated"] }])
   })
 
   test("forecast run --dry-run prints resolved options and exits 0 with no disk writes", async () => {
@@ -391,7 +391,7 @@ describe("CLI e2e", () => {
     }
   })
 
-  test("forecast run produces valid run.json with correct metadata", async () => {
+  test("forecast run produces valid projection.json with correct metadata", async () => {
     const outDir = join(tmpDir, "projections")
     const { stdout } = await run([
       "run",
@@ -405,12 +405,13 @@ describe("CLI e2e", () => {
     ])
 
     const runDir = stdout.trim()
-    const runJson = JSON.parse(await readFile(join(runDir, "run.json"), "utf-8"))
-    expect(runJson.version).toBe("v1")
-    expect(runJson.displayWindow).toEqual({ start: "2025-01-01", end: "2025-02-28" })
-    expect(runJson.observationWindow).toEqual({ start: "2025-01-10", end: "2025-01-30" })
-    expect(runJson.defaultEffort).toBe(2)
-    expect(runJson.snapshotPath).toBe("snapshot.json")
+    const proj = JSON.parse(await readFile(join(runDir, "projection.json"), "utf-8"))
+    expect(proj.version).toBe("v1")
+    expect(proj.displayWindow).toEqual({ start: "2025-01-01", end: "2025-02-28" })
+    expect(proj.observationWindow).toEqual({ start: "2025-01-10", end: "2025-01-30" })
+    expect(proj.defaultEffort).toBe(2)
+    expect(proj).not.toHaveProperty("snapshotPath")
+    expect(Array.isArray(proj.series)).toBe(true)
   })
 
   test("forecast run --help lists --epic and Jira auth flags", async () => {
@@ -550,7 +551,7 @@ describe("CLI e2e — epic mode", () => {
     expect(runDir).toBeTruthy()
 
     const files = (await readdir(runDir)).sort()
-    expect(files).toEqual(["projection.csv", "run.json", "snapshot.json", "viewer.html"])
+    expect(files).toEqual(["projection.json", "snapshot.json", "viewer.html"])
   })
 
   test("snapshot.json contains fetched items with correct source metadata", async () => {
@@ -795,7 +796,7 @@ describe("CLI e2e — config-based credential resolution", () => {
     const runDir = stdout.trim()
     expect(runDir).toBeTruthy()
     const files = (await readdir(runDir)).sort()
-    expect(files).toEqual(["projection.csv", "run.json", "snapshot.json", "viewer.html"])
+    expect(files).toEqual(["projection.json", "snapshot.json", "viewer.html"])
   })
 
   test("env vars override config file credentials", async () => {

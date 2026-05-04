@@ -28,7 +28,16 @@ export type SourceDescriptor = {
   snapshotPath?: string;
 };
 
-export type RunConfig = {
+export type ProjectionRow = {
+  date: string;
+  doneEffort: number;
+  totalEffort: number;
+  todoEffort: number;
+  doneTrend: number;
+  totalTrend: number;
+};
+
+export type Projection = {
   version: string;
   computedAt: string;
   source: SourceDescriptor;
@@ -37,15 +46,5 @@ export type RunConfig = {
   filters: AppliedFilter[];
   defaultEffort: number;
   intersection: Intersection | null;
+  series: ProjectionRow[];
 };
-
-export type ProjectionRow = {
-  date: string;
-  done_effort: number;
-  total_effort: number;
-  todo_effort: number;
-  done_trend: number;
-  total_trend: number;
-};
-
-export type Projection = ProjectionRow[];

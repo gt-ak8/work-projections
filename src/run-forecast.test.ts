@@ -96,7 +96,7 @@ describe("runForecast", () => {
   const displayWindow: DateWindow = { start: d("2025-01-01"), end: d("2025-02-28") }
   const observationWindow: DateWindow = { start: d("2025-01-10"), end: d("2025-01-30") }
 
-  test("e2e: creates run-dir with all four artifacts from fixture snapshot", () =>
+  test("e2e: creates run-dir with exactly three artifacts", () =>
     withTempDir(async (outDir) => {
       const snapshot = makeFixtureSnapshot()
       const result = await runForecast({
@@ -108,10 +108,10 @@ describe("runForecast", () => {
       })
 
       const files = (await readdir(result.runDir)).sort()
-      expect(files).toEqual(["projection.csv", "run.json", "snapshot.json", "viewer.html"])
+      expect(files).toEqual(["projection.json", "snapshot.json", "viewer.html"])
     }))
 
-  test("run.json contains version v1, computedAt, windows, filters, defaultEffort, snapshotPath, intersection", () =>
+  test("projection.json contains version v1, computedAt, windows, filters, defaultEffort, intersection, and series", () =>
     withTempDir(async (outDir) => {
       const result = await runForecast({
         source: makeSource(makeFixtureSnapshot()),
@@ -122,19 +122,20 @@ describe("runForecast", () => {
         outDir,
       })
 
-      const runJson = JSON.parse(await readFile(join(result.runDir, "run.json"), "utf-8"))
-      expect(runJson.version).toBe("v1")
-      expect(runJson.computedAt).toBeTruthy()
-      expect(new Date(runJson.computedAt).getTime()).not.toBeNaN()
-      expect(runJson.displayWindow).toEqual({ start: "2025-01-01", end: "2025-02-28" })
-      expect(runJson.observationWindow).toEqual({ start: "2025-01-10", end: "2025-01-30" })
-      expect(runJson.filters).toEqual([{ dimension: "label", excluded: ["deprecated"] }])
-      expect(runJson.defaultEffort).toBe(1)
-      expect(runJson.snapshotPath).toBe("snapshot.json")
-      expect(runJson).toHaveProperty("intersection")
+      const proj = JSON.parse(await readFile(join(result.runDir, "projection.json"), "utf-8"))
+      expect(proj.version).toBe("v1")
+      expect(proj.computedAt).toBeTruthy()
+      expect(new Date(proj.computedAt).getTime()).not.toBeNaN()
+      expect(proj.displayWindow).toEqual({ start: "2025-01-01", end: "2025-02-28" })
+      expect(proj.observationWindow).toEqual({ start: "2025-01-10", end: "2025-01-30" })
+      expect(proj.filters).toEqual([{ dimension: "label", excluded: ["deprecated"] }])
+      expect(proj.defaultEffort).toBe(1)
+      expect(proj).toHaveProperty("intersection")
+      expect(proj).not.toHaveProperty("snapshotPath")
+      expect(Array.isArray(proj.series)).toBe(true)
     }))
 
-  test("projection.csv has header + one row per calendar day in display window (inclusive)", () =>
+  test("projection.json series has one row per calendar day in display window (inclusive)", () =>
     withTempDir(async (outDir) => {
       const result = await runForecast({
         source: makeSource(makeFixtureSnapshot()),
@@ -144,21 +145,16 @@ describe("runForecast", () => {
         outDir,
       })
 
-      const csv = await readFile(join(result.runDir, "projection.csv"), "utf-8")
-      const lines = csv.trimEnd().split("\n")
-
-      expect(lines[0]).toBe("date,done_effort,total_effort,todo_effort,done_trend,total_trend")
-
+      const proj = JSON.parse(await readFile(join(result.runDir, "projection.json"), "utf-8"))
       const expectedDays = Math.round(
         (displayWindow.end.getTime() - displayWindow.start.getTime()) / (1000 * 60 * 60 * 24),
       ) + 1
-      expect(lines).toHaveLength(expectedDays + 1) // +1 for header
-
-      expect(lines[1]).toMatch(/^2025-01-01,/)
-      expect(lines[lines.length - 1]).toMatch(/^2025-02-28,/)
+      expect(proj.series).toHaveLength(expectedDays)
+      expect(proj.series[0].date).toBe("2025-01-01")
+      expect(proj.series[proj.series.length - 1].date).toBe("2025-02-28")
     }))
 
-  test("CSV float values are full precision (not rounded)", () =>
+  test("series values use camelCase keys with full precision", () =>
     withTempDir(async (outDir) => {
       const result = await runForecast({
         source: makeSource(makeFixtureSnapshot()),
@@ -168,15 +164,16 @@ describe("runForecast", () => {
         outDir,
       })
 
-      const csv = await readFile(join(result.runDir, "projection.csv"), "utf-8")
-      const dataLines = csv.trimEnd().split("\n").slice(1)
-
-      for (const line of dataLines) {
-        const parts = line.split(",")
-        expect(parts).toHaveLength(6)
-        for (const val of parts.slice(1)) {
-          expect(Number(val)).not.toBeNaN()
-        }
+      const proj = JSON.parse(await readFile(join(result.runDir, "projection.json"), "utf-8"))
+      for (const row of proj.series) {
+        expect(row).toHaveProperty("date")
+        expect(row).toHaveProperty("doneEffort")
+        expect(row).toHaveProperty("totalEffort")
+        expect(row).toHaveProperty("todoEffort")
+        expect(row).toHaveProperty("doneTrend")
+        expect(row).toHaveProperty("totalTrend")
+        expect(typeof row.doneEffort).toBe("number")
+        expect(typeof row.totalTrend).toBe("number")
       }
     }))
 
@@ -214,7 +211,6 @@ describe("runForecast", () => {
   test("pipeline order: source.fetch → applyFilters → computeProjection", () =>
     withTempDir(async (outDir) => {
       const snapshot = makeFixtureSnapshot()
-      // Item PROJ-6 has label "deprecated". Filtering it out should change the result.
       const withFilter = await runForecast({
         source: makeSource(snapshot),
         displayWindow,
@@ -234,8 +230,6 @@ describe("runForecast", () => {
         label: "unfiltered",
       })
 
-      // PROJ-6 (effort 3, created 2025-01-20) is excluded by the filter.
-      // The last day's total_effort should differ.
       const lastFiltered = withFilter.projection.series[withFilter.projection.series.length - 1]!
       const lastUnfiltered = withoutFilter.projection.series[withoutFilter.projection.series.length - 1]!
       expect(lastFiltered.totalEffort).toBe(lastUnfiltered.totalEffort - 3)
@@ -283,7 +277,7 @@ describe("runForecast", () => {
     try {
       expect(result.runDir).toContain("projections")
       const files = await readdir(result.runDir)
-      expect(files).toHaveLength(4)
+      expect(files).toHaveLength(3)
     } finally {
       const { rm } = await import("node:fs/promises")
       await rm(result.runDir, { recursive: true })
@@ -319,6 +313,6 @@ describe("runForecast", () => {
       })
 
       const topLevel = await readdir(outDir)
-      expect(topLevel).toHaveLength(1) // only the run-dir itself
+      expect(topLevel).toHaveLength(1)
     }))
 })

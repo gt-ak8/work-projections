@@ -8,6 +8,6 @@ Most projection tools conflate "what to show" with "what to fit on", which force
 
 ## Consequences
 
-- The `run.json` records both windows explicitly, so a replay reconstructs the exact projection.
+- The `projection.json` records both windows explicitly, so a replay reconstructs the exact projection.
 - The viewer draws a vertical marker at `observationEnd` so the reader can see where the data-driven curve ends and the extrapolation begins.
 - A user wanting the simpler "fit on everything visible" behavior must override `observationStart`/`observationEnd` explicitly.

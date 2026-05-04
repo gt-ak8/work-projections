@@ -7,7 +7,6 @@ import type {
 import { applyFilters, type Filter, type DeclarativeFilter } from "./classifier/index.ts"
 import type { Snapshot } from "./types.ts"
 import type {
-  RunConfig,
   Projection,
   AppliedFilter,
   IntersectionFlags,
@@ -17,7 +16,6 @@ import { renderViewer } from "./viewer/viewer.ts"
 import {
   writeRunArtifacts,
   buildRunDirName,
-  type RunManifest,
 } from "./output/index.ts"
 
 export type ForecastSource = {
@@ -44,20 +42,6 @@ function dateToIsoDate(date: Date): string {
   return date.toISOString().slice(0, 10)
 }
 
-function buildProjection(result: ProjectionResult): Projection {
-  return result.series.map((day, i) => {
-    const reg = result.regressions.series[i]!
-    return {
-      date: dateToIsoDate(day.date),
-      done_effort: day.doneEffort,
-      total_effort: day.totalEffort,
-      todo_effort: day.todoEffort,
-      done_trend: reg.doneTrend,
-      total_trend: reg.totalTrend,
-    }
-  })
-}
-
 function isDeclarativeFilter(f: Filter): f is DeclarativeFilter {
   return typeof f === "object" && "kind" in f
 }
@@ -70,12 +54,48 @@ function toAppliedFilters(filters: Filter[]): AppliedFilter[] {
 
 function toViewerIntersection(
   intersection: Intersection | null,
-): RunConfig["intersection"] {
+): Projection["intersection"] {
   if (!intersection) return null
   return {
     date: dateToIsoDate(intersection.date),
     effort: intersection.effort,
     flags: intersection.flags as IntersectionFlags[],
+  }
+}
+
+function buildProjection(
+  result: ProjectionResult,
+  meta: {
+    computedAt: string
+    source: SourceDescriptor
+    displayWindow: { start: string; end: string }
+    observationWindow: { start: string; end: string }
+    filters: AppliedFilter[]
+    defaultEffort: number
+  },
+): Projection {
+  const series = result.series.map((day, i) => {
+    const reg = result.regressions.series[i]!
+    return {
+      date: dateToIsoDate(day.date),
+      doneEffort: day.doneEffort,
+      totalEffort: day.totalEffort,
+      todoEffort: day.todoEffort,
+      doneTrend: reg.doneTrend,
+      totalTrend: reg.totalTrend,
+    }
+  })
+
+  return {
+    version: "v1",
+    computedAt: meta.computedAt,
+    source: meta.source,
+    displayWindow: meta.displayWindow,
+    observationWindow: meta.observationWindow,
+    filters: meta.filters,
+    defaultEffort: meta.defaultEffort,
+    intersection: toViewerIntersection(result.intersection),
+    series,
   }
 }
 
@@ -95,15 +115,9 @@ export async function runForecast(opts: RunForecastOptions): Promise<RunResult> 
     opts.defaultEffort,
   )
 
-  const projection = buildProjection(result)
-  const viewerIntersection = toViewerIntersection(result.intersection)
-
-  const sourceDescriptor: SourceDescriptor = { ...snapshot.source }
-
-  const runConfig: RunConfig = {
-    version: "v1",
+  const projection = buildProjection(result, {
     computedAt: computedAt.toISOString(),
-    source: sourceDescriptor,
+    source: { ...snapshot.source },
     displayWindow: {
       start: dateToIsoDate(opts.displayWindow.start),
       end: dateToIsoDate(opts.displayWindow.end),
@@ -114,22 +128,15 @@ export async function runForecast(opts: RunForecastOptions): Promise<RunResult> 
     },
     filters: toAppliedFilters(filters),
     defaultEffort: opts.defaultEffort,
-    intersection: viewerIntersection,
-  }
+  })
 
-  const viewerHtml = renderViewer(runConfig, projection)
-
-  const runManifest: RunManifest = {
-    ...runConfig,
-    snapshotPath: "snapshot.json",
-  }
+  const viewerHtml = renderViewer(projection)
 
   const runDirName = buildRunDirName(computedAt, opts.label)
   const runDir = await writeRunArtifacts({
     outDir,
     runDirName,
     snapshot,
-    runManifest,
     projection,
     viewerHtml,
   })
