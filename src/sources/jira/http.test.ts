@@ -9,14 +9,14 @@ const config: JiraConfig = {
 
 function makeSearchResponse(
   issues: Array<{ key: string; fields: Record<string, unknown> }>,
-  opts: { startAt?: number; total?: number; maxResults?: number } = {},
+  opts: { nextPageToken?: string } = {},
 ) {
-  return {
-    startAt: opts.startAt ?? 0,
-    maxResults: opts.maxResults ?? 50,
-    total: opts.total ?? issues.length,
-    issues,
-  }
+  const response: {
+    issues: typeof issues
+    nextPageToken?: string
+  } = { issues }
+  if (opts.nextPageToken) response.nextPageToken = opts.nextPageToken
+  return response
 }
 
 function issue(key: string): { key: string; fields: Record<string, unknown> } {
@@ -58,7 +58,7 @@ describe("jiraSearch", () => {
     expect(opts.headers["Authorization"]).toBe(`Basic ${expectedAuth}`)
   })
 
-  it("sends POST to /rest/api/3/search with JQL in body", async () => {
+  it("sends POST to /rest/api/3/search/jql with JQL in body", async () => {
     fetchSpy.mockResolvedValueOnce({
       ok: true,
       json: async () => makeSearchResponse([]),
@@ -67,7 +67,7 @@ describe("jiraSearch", () => {
     await jiraSearch(config, "parent = PROJ-1")
 
     const [url, opts] = fetchSpy.mock.calls[0]!
-    expect(url).toBe("https://acme.atlassian.net/rest/api/3/search")
+    expect(url).toBe("https://acme.atlassian.net/rest/api/3/search/jql")
     expect(opts.method).toBe("POST")
     const body = JSON.parse(opts.body)
     expect(body.jql).toBe("parent = PROJ-1")
@@ -89,7 +89,7 @@ describe("jiraSearch", () => {
     const issues = [issue("PROJ-1"), issue("PROJ-2")]
     fetchSpy.mockResolvedValueOnce({
       ok: true,
-      json: async () => makeSearchResponse(issues, { total: 2 }),
+      json: async () => makeSearchResponse(issues),
     })
 
     const result = await jiraSearch(config, "parent = PROJ-1")
@@ -97,25 +97,18 @@ describe("jiraSearch", () => {
     expect(result).toEqual(issues)
   })
 
-  it("paginates through multiple pages", async () => {
+  it("paginates through multiple pages using nextPageToken", async () => {
     fetchSpy
       .mockResolvedValueOnce({
         ok: true,
         json: async () =>
           makeSearchResponse([issue("PROJ-1"), issue("PROJ-2")], {
-            startAt: 0,
-            maxResults: 2,
-            total: 3,
+            nextPageToken: "page-2-token",
           }),
       })
       .mockResolvedValueOnce({
         ok: true,
-        json: async () =>
-          makeSearchResponse([issue("PROJ-3")], {
-            startAt: 2,
-            maxResults: 2,
-            total: 3,
-          }),
+        json: async () => makeSearchResponse([issue("PROJ-3")]),
       })
 
     const result = await jiraSearch(config, "parent = PROJ-1")
@@ -124,8 +117,10 @@ describe("jiraSearch", () => {
     expect(result.map((i) => i.key)).toEqual(["PROJ-1", "PROJ-2", "PROJ-3"])
     expect(fetchSpy).toHaveBeenCalledTimes(2)
 
+    const firstBody = JSON.parse(fetchSpy.mock.calls[0]![1].body)
+    expect(firstBody.nextPageToken).toBeUndefined()
     const secondBody = JSON.parse(fetchSpy.mock.calls[1]![1].body)
-    expect(secondBody.startAt).toBe(2)
+    expect(secondBody.nextPageToken).toBe("page-2-token")
   })
 
   it("throws on HTTP 401 with an actionable auth error", async () => {
@@ -203,6 +198,6 @@ describe("jiraSearch", () => {
     )
 
     const [url] = fetchSpy.mock.calls[0]!
-    expect(url).toBe("https://acme.atlassian.net/rest/api/3/search")
+    expect(url).toBe("https://acme.atlassian.net/rest/api/3/search/jql")
   })
 })

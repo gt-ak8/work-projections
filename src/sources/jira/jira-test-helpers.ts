@@ -1,13 +1,13 @@
 export function makeSearchResponse(
   issues: Array<{ key: string; fields: Record<string, unknown> }>,
-  opts: { startAt?: number; total?: number; maxResults?: number } = {},
+  opts: { nextPageToken?: string } = {},
 ) {
-  return {
-    startAt: opts.startAt ?? 0,
-    maxResults: opts.maxResults ?? 50,
-    total: opts.total ?? issues.length,
-    issues,
-  }
+  const response: {
+    issues: typeof issues
+    nextPageToken?: string
+  } = { issues }
+  if (opts.nextPageToken) response.nextPageToken = opts.nextPageToken
+  return response
 }
 
 export function jiraIssue(

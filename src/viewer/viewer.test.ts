@@ -36,13 +36,13 @@ describe("renderViewer", () => {
     expect(html.includes("2026-03-15")).toBe(true);
   });
 
-  it("renders five series labels", () => {
+  it("renders four series labels (todo effort excluded from chart)", () => {
     const html = renderViewer(sampleRunConfig, sampleProjection);
     expect(html.includes("Done Effort")).toBe(true);
     expect(html.includes("Total Effort")).toBe(true);
-    expect(html.includes("Todo Effort")).toBe(true);
     expect(html.includes("Done Trend")).toBe(true);
     expect(html.includes("Total Trend")).toBe(true);
+    expect(html.includes("Todo Effort")).toBe(false);
   });
 
   it("renders observation window boundary", () => {

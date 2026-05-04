@@ -35,12 +35,61 @@ describe("mapJiraIssueToWorkItem", () => {
     expect(result.resolvedAt).toBeInstanceOf(Date)
   })
 
-  it("maps resolvedAt to null when resolutiondate is null", () => {
+  it("maps resolvedAt to null when resolutiondate is null and status is not in a done category", () => {
     const issue = {
       ...typicalIssue,
       fields: {
         ...typicalIssue.fields,
         resolutiondate: null,
+        status: { name: "In Progress", statusCategory: { key: "indeterminate" } },
+      },
+    }
+
+    const result = mapJiraIssueToWorkItem(issue)
+
+    expect(result.resolvedAt).toBeNull()
+  })
+
+  it("falls back to statuscategorychangedate when resolutiondate is null and status category is done", () => {
+    const issue = {
+      ...typicalIssue,
+      fields: {
+        ...typicalIssue.fields,
+        resolutiondate: null,
+        status: { name: "Done", statusCategory: { key: "done" } },
+        statuscategorychangedate: "2025-08-22T14:05:39.439+0200",
+      },
+    }
+
+    const result = mapJiraIssueToWorkItem(issue)
+
+    expect(result.resolvedAt).toEqual(new Date("2025-08-22T14:05:39.439+0200"))
+  })
+
+  it("prefers resolutiondate over statuscategorychangedate when both are set", () => {
+    const issue = {
+      ...typicalIssue,
+      fields: {
+        ...typicalIssue.fields,
+        resolutiondate: "2024-12-01T14:45:00.000+0000",
+        status: { name: "Done", statusCategory: { key: "done" } },
+        statuscategorychangedate: "2025-08-22T14:05:39.439+0200",
+      },
+    }
+
+    const result = mapJiraIssueToWorkItem(issue)
+
+    expect(result.resolvedAt).toEqual(new Date("2024-12-01T14:45:00.000+0000"))
+  })
+
+  it("ignores statuscategorychangedate when status category is not done", () => {
+    const issue = {
+      ...typicalIssue,
+      fields: {
+        ...typicalIssue.fields,
+        resolutiondate: null,
+        status: { name: "In Progress", statusCategory: { key: "indeterminate" } },
+        statuscategorychangedate: "2025-08-22T14:05:39.439+0200",
       },
     }
 

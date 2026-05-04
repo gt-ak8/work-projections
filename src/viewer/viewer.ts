@@ -1,11 +1,10 @@
 import type { RunConfig, Projection } from "./types.ts";
 
 export function renderViewer(runConfig: RunConfig, projection: Projection): string {
-  const { source, displayWindow, observationWindow, filters, intersection } = runConfig;
+  const { source, displayWindow, observationWindow, filters, intersection, computedAt, version } = runConfig;
 
-  const sourceLabel = formatSource(source);
+  const sourceParts = formatSource(source);
   const filterSummary = formatFilters(filters);
-  const intersectionSummary = formatIntersection(intersection);
   const intersectionInPast = intersection?.flags.includes("intersection_in_past") ?? false;
   const intersectionOutOfView = intersection?.flags.includes("intersection_out_of_view") ?? false;
 
@@ -13,21 +12,17 @@ export function renderViewer(runConfig: RunConfig, projection: Projection): stri
   const timestamps = projection.map((r) => dateToUnixSeconds(r.date));
   const doneEffort = projection.map((r) => r.done_effort);
   const totalEffort = projection.map((r) => r.total_effort);
-  const todoEffort = projection.map((r) => r.todo_effort);
   const doneTrend = projection.map((r) => r.done_trend);
   const totalTrend = projection.map((r) => r.total_trend);
 
   const observationEndTs = dateToUnixSeconds(observationWindow.end);
-  const intersectionTs = intersection
-    ? dateToUnixSeconds(intersection.date)
-    : null;
+  const intersectionTs = intersection ? dateToUnixSeconds(intersection.date) : null;
 
   const inlinedData = JSON.stringify({
     timestamps,
     dates,
     doneEffort,
     totalEffort,
-    todoEffort,
     doneTrend,
     totalTrend,
     observationEndTs,
@@ -37,8 +32,26 @@ export function renderViewer(runConfig: RunConfig, projection: Projection): stri
     intersectionOutOfView,
   });
 
+  const intersectionLabel = !intersection
+    ? "No intersection"
+    : intersectionInPast
+      ? `${intersection.date} · ${intersection.effort} pts (in past)`
+      : intersectionOutOfView
+        ? `${intersection.date} · ${intersection.effort} pts (out of view)`
+        : `${intersection.date} · ${intersection.effort} pts`;
+
+  const intersectionTone = !intersection
+    ? "muted"
+    : intersectionInPast
+      ? "warn"
+      : intersectionOutOfView
+        ? "muted"
+        : "ok";
+
+  const filterText = filterSummary || "none";
+
   const warningBanner = intersectionInPast
-    ? `<div class="warning-banner">Warning: Intersection is in the past (${escapeHtml(intersection!.date)}). The data may be suspicious or the observation window unrepresentative.</div>\n`
+    ? `<div class="banner banner--warn"><strong>Warning</strong> intersection in past (${escapeHtml(intersection!.date)}) — data may be suspicious or observation window unrepresentative.</div>\n  `
     : "";
 
   return `<!doctype html>
@@ -46,39 +59,255 @@ export function renderViewer(runConfig: RunConfig, projection: Projection): stri
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Forecast — ${escapeHtml(sourceLabel)}</title>
+<title>Forecast · ${escapeHtml(sourceParts.subject)}</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/uplot@1.6.31/dist/uPlot.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
+  :root {
+    --bg: #fafafa;
+    --surface: #ffffff;
+    --ink: #09090b;
+    --ink-soft: #27272a;
+    --muted: #71717a;
+    --muted-soft: #a1a1aa;
+    --border: #e4e4e7;
+    --border-soft: #f1f1f3;
+    --done: #2a9d8f;
+    --total: #1f2937;
+    --warn: #dc2626;
+    --ok: #10b981;
+    --grid: rgba(228, 228, 231, 0.55);
+  }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: system-ui, -apple-system, sans-serif; background: #f8f9fa; color: #1a1a2e; padding: 20px; }
-  .metadata-banner { background: #fff; border: 1px solid #dee2e6; border-radius: 8px; padding: 16px 20px; margin-bottom: 16px; }
-  .metadata-banner h1 { font-size: 18px; margin-bottom: 8px; }
-  .metadata-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px 24px; font-size: 13px; }
-  .metadata-grid dt { color: #6c757d; font-weight: 500; }
-  .metadata-grid dd { margin: 0 0 4px; }
-  .warning-banner { background: #fff3cd; border: 1px solid #ffc107; border-radius: 8px; padding: 12px 20px; margin-bottom: 16px; color: #856404; font-weight: 500; }
-  .chart-container { background: #fff; border: 1px solid #dee2e6; border-radius: 8px; padding: 16px; }
-  .intersection-summary { margin-top: 8px; font-size: 13px; color: #495057; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 14px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  .app { height: 100vh; display: flex; flex-direction: column; }
+
+  .header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 16px 32px;
+    align-items: end;
+    padding: 18px 24px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .header__left { min-width: 0; }
+  .header__kicker {
+    display: flex; gap: 6px; align-items: center; flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    height: 22px;
+    padding: 0 9px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font-family: "Geist Mono", ui-monospace, "SFMono-Regular", monospace;
+    font-size: 11px;
+    color: var(--ink-soft);
+    background: var(--surface);
+    letter-spacing: -0.005em;
+  }
+  .pill--soft { color: var(--muted); border-color: var(--border-soft); background: transparent; }
+  .header__title {
+    font-family: "Geist", sans-serif;
+    font-weight: 600;
+    font-size: 26px;
+    letter-spacing: -0.025em;
+    line-height: 1.1;
+    color: var(--ink);
+    word-break: break-word;
+  }
+  .header__right {
+    display: flex; flex-direction: column; gap: 4px;
+    align-items: flex-end; min-width: 200px;
+    text-align: right;
+  }
+  .header__intersection-label {
+    font-family: "Geist Mono", monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+  .header__intersection-value {
+    font-family: "Geist Mono", monospace;
+    font-weight: 500;
+    font-size: 14px;
+    color: var(--ink);
+    display: inline-flex; align-items: center; gap: 8px;
+    font-feature-settings: "tnum";
+  }
+  .pip {
+    display: inline-block;
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .header__intersection-value--ok    { color: var(--ink); }
+  .header__intersection-value--ok    .pip { background: var(--ok); box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.14); }
+  .header__intersection-value--muted { color: var(--muted); }
+  .header__intersection-value--muted .pip { background: var(--muted-soft); }
+  .header__intersection-value--warn  { color: var(--warn); }
+  .header__intersection-value--warn  .pip { background: var(--warn); box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14); }
+
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 10px 24px;
+    border-bottom: 1px solid var(--border-soft);
+    background: var(--surface);
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 12px;
+    column-gap: 22px;
+    row-gap: 4px;
+  }
+  .meta__cell { display: inline-flex; align-items: center; gap: 8px; }
+  .meta__label {
+    color: var(--muted);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+  }
+  .meta__value { color: var(--ink); font-feature-settings: "tnum"; }
+  .meta__value--muted { color: var(--muted); }
+  .meta__sep {
+    width: 1px; height: 12px; background: var(--border);
+  }
+  .meta__spacer { flex: 1; }
+
+  .banner {
+    padding: 10px 24px;
+    font-family: "Geist Mono", monospace;
+    font-size: 12px;
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .banner--warn {
+    background: rgba(220, 38, 38, 0.05);
+    color: var(--warn);
+    border-bottom-color: rgba(220, 38, 38, 0.15);
+  }
+  .banner strong {
+    font-weight: 500;
+    text-transform: uppercase;
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    margin-right: 8px;
+    padding: 2px 6px;
+    border: 1px solid currentColor;
+    border-radius: 3px;
+  }
+
+  .chart-area {
+    flex: 1;
+    min-height: 0;
+    padding: 16px 16px;
+    display: flex;
+    flex-direction: column;
+  }
+  .chart-frame {
+    flex: 1;
+    min-height: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 18px 10px;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 1px 0 rgba(0,0,0,0.02);
+  }
+  #chart-host { flex: 1; min-height: 0; position: relative; }
+  #chart-host > .uplot { width: 100%; }
+
+  /* uPlot overrides — keep the live legend visible on hover */
+  .u-title { display: none; }
+  .u-wrap { background: transparent; }
+  .u-legend {
+    font-family: "Geist Mono", ui-monospace, monospace !important;
+    font-size: 11px !important;
+    color: var(--muted) !important;
+    padding: 8px 0 0 !important;
+    margin-top: 8px !important;
+    border-top: 1px solid var(--border-soft);
+    text-align: left !important;
+  }
+  .u-legend table { width: 100%; }
+  .u-legend th { font-weight: 400 !important; padding: 0 !important; }
+  .u-legend .u-marker {
+    width: 10px !important;
+    height: 10px !important;
+    border-radius: 2px !important;
+    margin-right: 6px !important;
+  }
+  .u-legend .u-label { color: var(--muted); letter-spacing: 0.02em; }
+  .u-legend .u-value {
+    color: var(--ink);
+    font-feature-settings: "tnum";
+    padding-left: 6px;
+    font-weight: 500;
+  }
+  .u-legend .u-series > * { padding: 2px 8px !important; }
+  .u-legend .u-series.u-off .u-label,
+  .u-legend .u-series.u-off .u-value { color: var(--muted-soft) !important; }
+  .u-cursor-pt { box-shadow: none !important; }
+
+  @media (max-width: 760px) {
+    .header { grid-template-columns: 1fr; align-items: flex-start; padding: 14px 16px; }
+    .header__right { align-items: flex-start; min-width: 0; text-align: left; }
+    .header__title { font-size: 22px; }
+    .meta { padding: 10px 16px; column-gap: 14px; }
+    .chart-area { padding: 12px; }
+    .chart-frame { padding: 12px 14px 8px; }
+  }
 </style>
 </head>
 <body>
-<div class="metadata-banner">
-  <h1>Forecast: ${escapeHtml(sourceLabel)}</h1>
-  <dl class="metadata-grid">
-    <dt>Source</dt>
-    <dd>${escapeHtml(sourceLabel)}</dd>
-    <dt>Display Window</dt>
-    <dd>${escapeHtml(displayWindow.start)} → ${escapeHtml(displayWindow.end)}</dd>
-    <dt>Observation Window</dt>
-    <dd>${escapeHtml(observationWindow.start)} → ${escapeHtml(observationWindow.end)}</dd>
-    <dt>Filters</dt>
-    <dd>${filterSummary ? escapeHtml(filterSummary) : "None"}</dd>
-    <dt>Intersection</dt>
-    <dd>${escapeHtml(intersectionSummary)}</dd>
-  </dl>
-</div>
-${warningBanner}<div class="chart-container">
-  <div id="chart"></div>
+<div class="app">
+  <header class="header">
+    <div class="header__left">
+      <div class="header__kicker">
+        <span class="pill">${escapeHtml(sourceParts.kind)}</span>
+        ${sourceParts.provenance ? `<span class="pill pill--soft">${escapeHtml(sourceParts.provenance)}</span>` : ""}
+      </div>
+      <h1 class="header__title">${escapeHtml(sourceParts.subject)}</h1>
+    </div>
+    <div class="header__right">
+      <span class="header__intersection-label">Projected completion</span>
+      <span class="header__intersection-value header__intersection-value--${intersectionTone}">
+        <span class="pip" aria-hidden="true"></span>${escapeHtml(intersectionLabel)}
+      </span>
+    </div>
+  </header>
+  <div class="meta">
+    <div class="meta__cell"><span class="meta__label">Display</span><span class="meta__value">${escapeHtml(displayWindow.start)} → ${escapeHtml(displayWindow.end)}</span></div>
+    <span class="meta__sep" aria-hidden="true"></span>
+    <div class="meta__cell"><span class="meta__label">Observation</span><span class="meta__value">${escapeHtml(observationWindow.start)} → ${escapeHtml(observationWindow.end)}</span></div>
+    <span class="meta__sep" aria-hidden="true"></span>
+    <div class="meta__cell"><span class="meta__label">Filters</span><span class="meta__value${filterSummary ? "" : " meta__value--muted"}">${escapeHtml(filterText)}</span></div>
+    <span class="meta__spacer"></span>
+    <div class="meta__cell"><span class="meta__label">Computed</span><span class="meta__value">${escapeHtml(formatComputedAt(computedAt))}</span></div>
+    <span class="meta__sep" aria-hidden="true"></span>
+    <div class="meta__cell"><span class="meta__label">Version</span><span class="meta__value">${escapeHtml(version)}</span></div>
+    <span class="meta__sep" aria-hidden="true"></span>
+    <div class="meta__cell"><span class="meta__label">Datapoints</span><span class="meta__value">${projection.length}</span></div>
+  </div>
+  ${warningBanner}<div class="chart-area">
+    <div class="chart-frame">
+      <div id="chart-host"></div>
+    </div>
+  </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/uplot@1.6.31/dist/uPlot.iife.min.js"></script>
 <script>
@@ -101,14 +330,14 @@ ${warningBanner}<div class="chart-container">
           ctx.save();
           ctx.beginPath();
           ctx.strokeStyle = color;
-          ctx.lineWidth = 2;
-          ctx.setLineDash([6, 4]);
+          ctx.lineWidth = 1;
+          ctx.setLineDash([3, 4]);
           ctx.moveTo(cx, u.bbox.top);
           ctx.lineTo(cx, u.bbox.top + u.bbox.height);
           ctx.stroke();
           if (label) {
             ctx.fillStyle = color;
-            ctx.font = "11px system-ui";
+            ctx.font = "500 10px 'Geist Mono', ui-monospace, monospace";
             ctx.textAlign = "center";
             ctx.fillText(label, cx, u.bbox.top - 6);
           }
@@ -129,16 +358,20 @@ ${warningBanner}<div class="chart-container">
           var ctx = u.ctx;
           ctx.save();
           ctx.beginPath();
-          ctx.arc(cx, cy, 6, 0, 2 * Math.PI);
-          ctx.fillStyle = "#e63946";
+          ctx.arc(cx, cy, 8, 0, 2 * Math.PI);
+          ctx.fillStyle = "rgba(220, 38, 38, 0.15)";
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(cx, cy, 4, 0, 2 * Math.PI);
+          ctx.fillStyle = "#dc2626";
           ctx.fill();
           ctx.strokeStyle = "#fff";
-          ctx.lineWidth = 2;
+          ctx.lineWidth = 1.5;
           ctx.stroke();
-          ctx.fillStyle = "#e63946";
-          ctx.font = "bold 12px system-ui";
+          ctx.fillStyle = "#dc2626";
+          ctx.font = "500 11px 'Geist Mono', ui-monospace, monospace";
           ctx.textAlign = "left";
-          ctx.fillText(dateLabel + " (" + effort + " pts)", cx + 10, cy - 8);
+          ctx.fillText(dateLabel + "  ·  " + effort + " pts", cx + 12, cy - 8);
           ctx.restore();
         }]
       }
@@ -146,28 +379,54 @@ ${warningBanner}<div class="chart-container">
   }
 
   var plugins = [
-    verticalLinePlugin(observationEndTs, "#6c757d", "Observation End")
+    verticalLinePlugin(observationEndTs, "#a1a1aa", "OBSERVATION END")
   ];
   if (intersectionTs != null) {
     plugins.push(intersectionMarkerPlugin(intersectionTs, intersectionEffort, intersectionDate));
   }
 
+  var host = document.getElementById("chart-host");
+  var LEGEND_RESERVE = 44;
+
+  function getSize() {
+    return {
+      width: host.clientWidth || 800,
+      height: Math.max((host.clientHeight || 400) - LEGEND_RESERVE, 180)
+    };
+  }
+
+  function fmtPts(u, v) { return v == null ? "—" : (Math.round(v * 10) / 10) + " pts"; }
+  function fmtDate(u, v) { return v == null ? "" : new Date(v * 1000).toISOString().slice(0, 10); }
+
+  var s = getSize();
+
   var opts = {
-    width: Math.min(document.body.clientWidth - 72, 1200),
-    height: 400,
-    title: "Effort Projection",
+    width: s.width,
+    height: s.height,
     plugins: plugins,
-    cursor: { show: true },
+    cursor: {
+      show: true,
+      points: {
+        size: 8,
+        width: 2,
+        fill: function(u, i) { return u.series[i].stroke; },
+        stroke: function(u, i) { return u.series[i].stroke; }
+      }
+    },
+    legend: { show: true, live: true },
     series: [
-      { label: "Date" },
-      { label: "Done Effort", stroke: "#2a9d8f", width: 2, fill: "rgba(42,157,143,0.05)" },
-      { label: "Total Effort", stroke: "#264653", width: 2 },
-      { label: "Todo Effort", stroke: "#e9c46a", width: 2 },
-      { label: "Done Trend", stroke: "#2a9d8f", width: 2, dash: [8, 4] },
-      { label: "Total Trend", stroke: "#264653", width: 2, dash: [8, 4] }
+      { label: "Date", value: fmtDate },
+      { label: "Done Effort",  stroke: "#2a9d8f", width: 2,   fill: "rgba(42,157,143,0.06)", value: fmtPts },
+      { label: "Total Effort", stroke: "#1f2937", width: 2,   value: fmtPts },
+      { label: "Done Trend",   stroke: "#2a9d8f", width: 1.5, dash: [5, 4], value: fmtPts },
+      { label: "Total Trend",  stroke: "#1f2937", width: 1.5, dash: [5, 4], value: fmtPts }
     ],
     axes: [
       {
+        stroke: "#71717a",
+        grid: { stroke: "rgba(228, 228, 231, 0.55)", width: 1 },
+        ticks: { stroke: "#e4e4e7", width: 1, size: 4 },
+        font: "11px 'Geist Mono', ui-monospace, monospace",
         values: function(u, vals) {
           return vals.map(function(v) {
             var d = new Date(v * 1000);
@@ -175,7 +434,13 @@ ${warningBanner}<div class="chart-container">
           });
         }
       },
-      { label: "Effort" }
+      {
+        stroke: "#71717a",
+        grid: { stroke: "rgba(228, 228, 231, 0.55)", width: 1 },
+        ticks: { stroke: "#e4e4e7", width: 1, size: 4 },
+        font: "11px 'Geist Mono', ui-monospace, monospace",
+        size: 52
+      }
     ]
   };
 
@@ -183,32 +448,46 @@ ${warningBanner}<div class="chart-container">
     DATA.timestamps,
     DATA.doneEffort,
     DATA.totalEffort,
-    DATA.todoEffort,
     DATA.doneTrend,
     DATA.totalTrend
   ];
 
-  new uPlot(opts, data, document.getElementById("chart"));
+  var u = new uPlot(opts, data, host);
+
+  var rafId = null;
+  function resize() {
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(function() {
+      u.setSize(getSize());
+    });
+  }
+  if (typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(resize).observe(host);
+  } else {
+    window.addEventListener("resize", resize);
+  }
 })();
 </script>
 </body>
 </html>`;
 }
 
-function formatSource(source: RunConfig["source"]): string {
+type SourceParts = { kind: string; subject: string; provenance?: string };
+
+function formatSource(source: RunConfig["source"]): SourceParts {
   if (source.epicKey) {
-    return `${source.type}: ${source.epicKey} @ ${source.jiraInstance ?? "unknown"}`;
+    return { kind: "jira-epic", subject: source.epicKey, provenance: source.jiraInstance };
   }
   if (source.jql) {
-    return `${source.type}: ${source.jql}`;
+    return { kind: "jql", subject: source.jql, provenance: source.jiraInstance };
   }
   if (source.keys) {
-    return `${source.type}: ${source.keys.join(", ")}`;
+    return { kind: "keys", subject: source.keys.join(", "), provenance: source.jiraInstance };
   }
   if (source.snapshotPath) {
-    return `snapshot: ${source.snapshotPath}`;
+    return { kind: "snapshot", subject: source.snapshotPath };
   }
-  return source.type;
+  return { kind: source.type, subject: source.type };
 }
 
 function formatFilters(filters: RunConfig["filters"]): string {
@@ -218,10 +497,8 @@ function formatFilters(filters: RunConfig["filters"]): string {
     .join("; ");
 }
 
-function formatIntersection(intersection: RunConfig["intersection"]): string {
-  if (!intersection) return "N/A — no intersection found";
-  const flags = intersection.flags.length > 0 ? ` [${intersection.flags.join(", ")}]` : "";
-  return `${intersection.date} at ${intersection.effort} pts${flags}`;
+function formatComputedAt(iso: string): string {
+  return iso.slice(0, 16).replace("T", " ") + " UTC";
 }
 
 function dateToUnixSeconds(dateStr: string): number {

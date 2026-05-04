@@ -112,19 +112,12 @@ describe("JiraEpicSource", () => {
         ok: true,
         json: async () =>
           makeSearchResponse([jiraIssue("PROJ-1"), jiraIssue("PROJ-2")], {
-            startAt: 0,
-            maxResults: 2,
-            total: 3,
+            nextPageToken: "page-2-token",
           }),
       })
       .mockResolvedValueOnce({
         ok: true,
-        json: async () =>
-          makeSearchResponse([jiraIssue("PROJ-3")], {
-            startAt: 2,
-            maxResults: 2,
-            total: 3,
-          }),
+        json: async () => makeSearchResponse([jiraIssue("PROJ-3")]),
       })
 
     const snapshot = await JiraEpicSource("PROJ-42", epicConfig).fetch()
@@ -140,7 +133,7 @@ describe("JiraEpicSource", () => {
   it("returns empty items array when epic has no children", async () => {
     fetchSpy.mockResolvedValueOnce({
       ok: true,
-      json: async () => makeSearchResponse([], { total: 0 }),
+      json: async () => makeSearchResponse([]),
     })
 
     const snapshot = await JiraEpicSource("PROJ-42", epicConfig).fetch()

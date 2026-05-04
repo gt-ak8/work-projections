@@ -7,10 +7,8 @@ export type JiraConfig = {
 export type JiraIssue = { key: string; fields: Record<string, unknown> }
 
 type JiraSearchResponse = {
-  startAt: number
-  maxResults: number
-  total: number
   issues: JiraIssue[]
+  nextPageToken?: string
 }
 
 export async function jiraSearch(
@@ -19,7 +17,7 @@ export async function jiraSearch(
   fields?: string[],
 ): Promise<JiraIssue[]> {
   const base = config.baseUrl.replace(/\/+$/, "")
-  const url = `${base}/rest/api/3/search`
+  const url = `${base}/rest/api/3/search/jql`
   const auth = btoa(`${config.email}:${config.token}`)
   const headers = {
     Authorization: `Basic ${auth}`,
@@ -27,11 +25,12 @@ export async function jiraSearch(
   }
 
   const allIssues: JiraIssue[] = []
-  let startAt = 0
+  let nextPageToken: string | undefined
 
   for (;;) {
-    const body: Record<string, unknown> = { jql, startAt }
+    const body: Record<string, unknown> = { jql }
     if (fields) body.fields = fields
+    if (nextPageToken) body.nextPageToken = nextPageToken
 
     const response = await fetch(url, {
       method: "POST",
@@ -54,8 +53,8 @@ export async function jiraSearch(
     const data = (await response.json()) as JiraSearchResponse
     allIssues.push(...data.issues)
 
-    if (allIssues.length >= data.total) break
-    startAt = allIssues.length
+    if (!data.nextPageToken) break
+    nextPageToken = data.nextPageToken
   }
 
   return allIssues
