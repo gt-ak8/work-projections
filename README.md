@@ -8,17 +8,19 @@ You get back a self-contained run directory: a frozen snapshot of the Jira fetch
 
 ## Usage
 
-**Prerequisite:** Node >= 22 (no Bun required for end users).
+**Prerequisite:** Node >= 22.
 
-Install globally:
+Clone the repo and link the binary:
 
 ```bash
-npm install -g github:gt-ak8/work-projections
-# or
-bun install -g github:gt-ak8/work-projections
+git clone https://github.com/gt-ak8/work-projections
+cd work-projections
+npm install && npm link
+# or, with Bun:
+bun install && bun link
 ```
 
-To update, re-run the install command.
+`install` builds the package; `link` registers `forecast` on your `$PATH`. To update later, `git pull && npm install` (or `bun install`) in the cloned directory.
 
 ### CLI
 
