@@ -1,6 +1,6 @@
 import { type DeclarativeFilter, type Filter, applyFilters } from "./classifier/index.ts";
 import { computeProjection } from "./engine/index.ts";
-import type { DateWindow, Intersection, ProjectionResult } from "./engine/types.ts";
+import type { DateWindow, Intersection, ProjectionResult, RegressionDayPoint } from "./engine/types.ts";
 import { buildRunDirName, writeRunArtifacts } from "./output/index.ts";
 import type { Snapshot } from "./types.ts";
 import type { AppliedFilter, IntersectionFlags, Projection, SourceDescriptor } from "./viewer/types.ts";
@@ -59,7 +59,7 @@ function buildProjection(
   },
 ): Projection {
   const series = result.series.map((day, i) => {
-    const reg = result.regressions.series[i] as (typeof result.regressions.series)[number];
+    const reg = result.regressions.series[i] as RegressionDayPoint;
     return {
       date: dateToIsoDate(day.date),
       doneEffort: day.doneEffort,

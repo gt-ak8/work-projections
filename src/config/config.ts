@@ -26,7 +26,7 @@ export async function readConfig(configPath: string): Promise<ForecastConfig | n
   try {
     raw = await readFile(configPath, "utf-8");
   } catch (err: unknown) {
-    if (err instanceof Error && "code" in err && (err as NodeJS.ErrnoException).code === "ENOENT") return null;
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw err;
   }
 
