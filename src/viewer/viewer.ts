@@ -119,9 +119,18 @@ export function renderViewer(projection: Projection): string {
     font-weight: 600;
     font-size: 26px;
     letter-spacing: -0.025em;
-    line-height: 1.1;
+    line-height: 1.15;
     color: var(--ink);
     word-break: break-word;
+  }
+  .header__title-sep {
+    margin: 0 10px;
+    color: var(--muted-soft);
+    font-weight: 400;
+  }
+  .header__title-name {
+    font-weight: 500;
+    color: var(--ink-soft);
   }
   .header__right {
     display: flex; flex-direction: column; gap: 4px;
@@ -275,7 +284,9 @@ export function renderViewer(projection: Projection): string {
         <span class="pill">${escapeHtml(sourceParts.kind)}</span>
         ${sourceParts.provenance ? `<span class="pill pill--soft">${escapeHtml(sourceParts.provenance)}</span>` : ""}
       </div>
-      <h1 class="header__title">${escapeHtml(sourceParts.subject)}</h1>
+      <h1 class="header__title">
+        <span class="header__title-id">${escapeHtml(sourceParts.subject)}</span>${sourceParts.subtitle ? `<span class="header__title-sep" aria-hidden="true">·</span><span class="header__title-name">${escapeHtml(sourceParts.subtitle)}</span>` : ""}
+      </h1>
     </div>
     <div class="header__right">
       <span class="header__intersection-label">Projected completion</span>
@@ -331,9 +342,9 @@ export function renderViewer(projection: Projection): string {
           ctx.stroke();
           if (label) {
             ctx.fillStyle = color;
-            ctx.font = "500 10px 'Geist Mono', ui-monospace, monospace";
+            ctx.font = "600 20px 'Geist Mono', ui-monospace, monospace";
             ctx.textAlign = "center";
-            ctx.fillText(label, cx, u.bbox.top - 6);
+            ctx.fillText(label, cx, u.bbox.top - 12);
           }
           ctx.restore();
         }]
@@ -362,10 +373,15 @@ export function renderViewer(projection: Projection): string {
           ctx.strokeStyle = "#fff";
           ctx.lineWidth = 1.5;
           ctx.stroke();
-          ctx.fillStyle = "#dc2626";
-          ctx.font = "500 11px 'Geist Mono', ui-monospace, monospace";
+          ctx.font = "600 20px 'Geist Mono', ui-monospace, monospace";
           ctx.textAlign = "left";
-          ctx.fillText(dateLabel + "  ·  " + effort + " pts", cx + 12, cy - 8);
+          var labelText = dateLabel + "  ·  " + effort + " pts";
+          ctx.lineWidth = 5;
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.95)";
+          ctx.lineJoin = "round";
+          ctx.strokeText(labelText, cx + 14, cy - 14);
+          ctx.fillStyle = "#dc2626";
+          ctx.fillText(labelText, cx + 14, cy - 14);
           ctx.restore();
         }]
       }
@@ -466,11 +482,16 @@ export function renderViewer(projection: Projection): string {
 </html>`;
 }
 
-type SourceParts = { kind: string; subject: string; provenance?: string };
+type SourceParts = { kind: string; subject: string; subtitle?: string; provenance?: string };
 
 function formatSource(source: Projection["source"]): SourceParts {
   if (source.epicKey) {
-    return { kind: "jira-epic", subject: source.epicKey, provenance: source.jiraInstance };
+    return {
+      kind: "jira-epic",
+      subject: source.epicKey,
+      subtitle: source.epicName,
+      provenance: source.jiraInstance,
+    };
   }
   if (source.jql) {
     return { kind: "jql", subject: source.jql, provenance: source.jiraInstance };

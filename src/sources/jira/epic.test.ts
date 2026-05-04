@@ -11,6 +11,13 @@ const epicConfig = {
 describe("JiraEpicSource", () => {
   let fetchSpy: ReturnType<typeof vi.fn>;
 
+  function mockEpicSummary(summary?: string) {
+    fetchSpy.mockResolvedValueOnce({
+      ok: true,
+      json: async () => makeSearchResponse(summary ? [jiraIssue("PROJ-42", { summary })] : []),
+    });
+  }
+
   beforeEach(() => {
     fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
@@ -30,11 +37,39 @@ describe("JiraEpicSource", () => {
       ok: true,
       json: async () => makeSearchResponse([jiraIssue("PROJ-1")]),
     });
+    mockEpicSummary();
 
     await JiraEpicSource("PROJ-42", epicConfig).fetch();
 
     const body = JSON.parse(fetchSpy.mock.calls[0]?.[1].body);
     expect(body.jql).toBe("parent = PROJ-42");
+  });
+
+  it("fetches the epic's own summary to expose epicName", async () => {
+    fetchSpy.mockResolvedValueOnce({
+      ok: true,
+      json: async () => makeSearchResponse([]),
+    });
+    mockEpicSummary("Migrate billing pipeline");
+
+    const snapshot = await JiraEpicSource("PROJ-42", epicConfig).fetch();
+
+    const summaryBody = JSON.parse(fetchSpy.mock.calls[1]?.[1].body);
+    expect(summaryBody.jql).toBe("issuekey = PROJ-42");
+    expect(summaryBody.fields).toEqual(["summary"]);
+    expect(snapshot.source.epicName).toBe("Migrate billing pipeline");
+  });
+
+  it("omits epicName when the epic summary cannot be fetched", async () => {
+    fetchSpy.mockResolvedValueOnce({
+      ok: true,
+      json: async () => makeSearchResponse([]),
+    });
+    mockEpicSummary();
+
+    const snapshot = await JiraEpicSource("PROJ-42", epicConfig).fetch();
+
+    expect(snapshot.source).not.toHaveProperty("epicName");
   });
 
   it("maps Jira issues to WorkItems via jira-mapper", async () => {
@@ -52,6 +87,7 @@ describe("JiraEpicSource", () => {
           }),
         ]),
     });
+    mockEpicSummary();
 
     const snapshot = await JiraEpicSource("PROJ-42", epicConfig).fetch();
 
@@ -72,6 +108,7 @@ describe("JiraEpicSource", () => {
       ok: true,
       json: async () => makeSearchResponse([jiraIssue("PROJ-1")]),
     });
+    mockEpicSummary("Ship the new pipeline");
 
     const snapshot = await JiraEpicSource("PROJ-42", epicConfig).fetch();
 
@@ -80,6 +117,7 @@ describe("JiraEpicSource", () => {
     expect(snapshot.source).toEqual({
       type: "jira-epic",
       epicKey: "PROJ-42",
+      epicName: "Ship the new pipeline",
       jiraInstance: "https://acme.atlassian.net",
       effortFieldId: "customfield_10024",
     });
@@ -96,6 +134,7 @@ describe("JiraEpicSource", () => {
           }),
         ]),
     });
+    mockEpicSummary();
 
     const snapshot = await JiraEpicSource("PROJ-42", {
       ...epicConfig,
@@ -119,6 +158,7 @@ describe("JiraEpicSource", () => {
         ok: true,
         json: async () => makeSearchResponse([jiraIssue("PROJ-3")]),
       });
+    mockEpicSummary();
 
     const snapshot = await JiraEpicSource("PROJ-42", epicConfig).fetch();
 
@@ -131,6 +171,7 @@ describe("JiraEpicSource", () => {
       ok: true,
       json: async () => makeSearchResponse([]),
     });
+    mockEpicSummary();
 
     const snapshot = await JiraEpicSource("PROJ-42", epicConfig).fetch();
 
@@ -142,6 +183,7 @@ describe("JiraEpicSource", () => {
       ok: true,
       json: async () => makeSearchResponse([]),
     });
+    mockEpicSummary();
 
     await JiraEpicSource("PROJ-42", epicConfig).fetch();
 

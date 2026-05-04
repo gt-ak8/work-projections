@@ -13,9 +13,10 @@ export function JiraEpicSource(epicKey: string, config: JiraEpicConfig): Forecas
 
   return {
     async fetch(): Promise<Snapshot> {
-      const jql = `parent = ${epicKey}`;
-      const issues = await jiraSearch(config, jql, fields);
-      const items = issues.map((issue) => mapJiraIssueToWorkItem(issue, effortFieldId));
+      const childIssues = await jiraSearch(config, `parent = ${epicKey}`, fields);
+      const epicIssues = await jiraSearch(config, `issuekey = ${epicKey}`, ["summary"]);
+      const items = childIssues.map((issue) => mapJiraIssueToWorkItem(issue, effortFieldId));
+      const epicName = (epicIssues[0]?.fields.summary as string | undefined) ?? undefined;
 
       return {
         version: "v1",
@@ -23,6 +24,7 @@ export function JiraEpicSource(epicKey: string, config: JiraEpicConfig): Forecas
         source: {
           type: "jira-epic",
           epicKey,
+          ...(epicName ? { epicName } : {}),
           jiraInstance: config.baseUrl,
           effortFieldId,
         },
