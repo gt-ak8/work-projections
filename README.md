@@ -2,7 +2,7 @@
 
 `forecast` answers one question for a body of work in Jira: **when will it be done?** Reach for it when you have an epic (or a JQL query, or a list of keys) and want a defensible "estimated completion date" instead of a gut feel.
 
-It works by looking at recent throughput — the slope of completed effort over the last N days — and projecting that slope forward until completed effort meets total scope. This assumes the team's pace is roughly steady; on chaotic projects the trend is just an honest line through noisy data.
+It works by looking at recent throughput — the slope of completed effort over the last N days — and projecting that slope forward until completed effort meets total scope. The result can shift noticeably depending on the observation window you pick: a short window reacts quickly to recent pace but is more volatile, a longer window is steadier but slower to reflect a real change. On chaotic projects the trend is just an honest line through noisy data.
 
 You get back a self-contained run directory: a frozen snapshot of the Jira fetch, the daily projection as JSON, and a static `viewer.html` chart. Zip the directory and a teammate can open the chart offline.
 
