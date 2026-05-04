@@ -219,7 +219,7 @@ describe("CLI e2e", () => {
 
   const cliPath = join(import.meta.dirname!, "..", "src", "cli.ts");
   const run = (args: string[]) =>
-    execFileAsync("bun", [cliPath, ...args], {
+    execFileAsync("npx", ["tsx", cliPath, ...args], {
       timeout: 30_000,
     });
 
@@ -558,7 +558,7 @@ describe("CLI e2e — epic mode", () => {
     baseEnv.JIRA_BASE_URL = undefined;
     baseEnv.JIRA_EMAIL = undefined;
     baseEnv.JIRA_TOKEN = undefined;
-    return execFileAsync("bun", [cliPath, ...args], {
+    return execFileAsync("npx", ["tsx", cliPath, ...args], {
       timeout: 30_000,
       env: { ...baseEnv, XDG_CONFIG_HOME: join(tmpDir, "xdg"), ...env },
     });
@@ -672,7 +672,7 @@ describe("CLI e2e — view command", () => {
 
   const cliPath = join(import.meta.dirname!, "..", "src", "cli.ts");
   const run = (args: string[]) =>
-    execFileAsync("bun", [cliPath, ...args], {
+    execFileAsync("npx", ["tsx", cliPath, ...args], {
       timeout: 30_000,
     });
 
@@ -709,7 +709,7 @@ describe("CLI e2e — view command", () => {
 
 describe("CLI e2e — setup command", () => {
   const cliPath = join(import.meta.dirname!, "..", "src", "cli.ts");
-  const run = (args: string[]) => execFileAsync("bun", [cliPath, ...args], { timeout: 30_000 });
+  const run = (args: string[]) => execFileAsync("npx", ["tsx", cliPath, ...args], { timeout: 30_000 });
 
   test("forecast --help lists setup subcommand", async () => {
     const { stdout } = await run(["--help"]);
@@ -796,7 +796,7 @@ describe("CLI e2e — config-based credential resolution", () => {
 
   const cliPath = join(import.meta.dirname!, "..", "src", "cli.ts");
   const run = (args: string[], env?: Record<string, string>) =>
-    execFileAsync("bun", [cliPath, ...args], {
+    execFileAsync("npx", ["tsx", cliPath, ...args], {
       timeout: 30_000,
       env: { ...process.env, ...env },
     });
