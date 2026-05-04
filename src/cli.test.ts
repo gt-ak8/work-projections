@@ -94,16 +94,16 @@ describe("parseRunOptions", () => {
     expect(opts.displayWindow.end).toEqual(d("2025-02-28"))
   })
 
-  test("applies default observation window: last 14 days ending today", async () => {
+  test("applies default observation window: last 21 days ending today", async () => {
     const now = new Date()
     const opts = parseRunOptions({
       snapshot: "/path/to/snapshot.json",
       start: "2025-01-01",
       end: "2025-02-28",
     })
-    const expectedEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+    const expectedEnd = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()))
     const expectedStart = new Date(expectedEnd)
-    expectedStart.setDate(expectedStart.getDate() - 14)
+    expectedStart.setUTCDate(expectedStart.getUTCDate() - 21)
 
     expect(opts.observationWindow.end.toISOString().slice(0, 10))
       .toBe(expectedEnd.toISOString().slice(0, 10))
@@ -217,7 +217,7 @@ describe("CLI e2e", () => {
 
   const cliPath = join(import.meta.dirname!, "..", "src", "cli.ts")
   const run = (args: string[]) =>
-    execFileAsync("npx", ["tsx", cliPath, ...args], {
+    execFileAsync("bun", [cliPath, ...args], {
       timeout: 30_000,
     })
 
@@ -526,11 +526,16 @@ describe("CLI e2e — epic mode", () => {
   })
 
   const cliPath = join(import.meta.dirname!, "..", "src", "cli.ts")
-  const run = (args: string[], env?: Record<string, string>) =>
-    execFileAsync("npx", ["tsx", cliPath, ...args], {
+  const run = (args: string[], env?: Record<string, string>) => {
+    const baseEnv = { ...process.env }
+    delete baseEnv.JIRA_BASE_URL
+    delete baseEnv.JIRA_EMAIL
+    delete baseEnv.JIRA_TOKEN
+    return execFileAsync("bun", [cliPath, ...args], {
       timeout: 30_000,
-      env: { ...process.env, ...env },
+      env: { ...baseEnv, XDG_CONFIG_HOME: join(tmpDir, "xdg"), ...env },
     })
+  }
 
   test("forecast run --epic produces run-dir with all four artifacts", async () => {
     const outDir = join(tmpDir, "projections")
@@ -635,7 +640,7 @@ describe("CLI e2e — view command", () => {
 
   const cliPath = join(import.meta.dirname!, "..", "src", "cli.ts")
   const run = (args: string[]) =>
-    execFileAsync("npx", ["tsx", cliPath, ...args], {
+    execFileAsync("bun", [cliPath, ...args], {
       timeout: 30_000,
     })
 
@@ -673,7 +678,7 @@ describe("CLI e2e — view command", () => {
 describe("CLI e2e — setup command", () => {
   const cliPath = join(import.meta.dirname!, "..", "src", "cli.ts")
   const run = (args: string[]) =>
-    execFileAsync("npx", ["tsx", cliPath, ...args], { timeout: 30_000 })
+    execFileAsync("bun", [cliPath, ...args], { timeout: 30_000 })
 
   test("forecast --help lists setup subcommand", async () => {
     const { stdout } = await run(["--help"])
@@ -758,7 +763,7 @@ describe("CLI e2e — config-based credential resolution", () => {
 
   const cliPath = join(import.meta.dirname!, "..", "src", "cli.ts")
   const run = (args: string[], env?: Record<string, string>) =>
-    execFileAsync("npx", ["tsx", cliPath, ...args], {
+    execFileAsync("bun", [cliPath, ...args], {
       timeout: 30_000,
       env: { ...process.env, ...env },
     })

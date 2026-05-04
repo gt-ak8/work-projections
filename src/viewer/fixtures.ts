@@ -9,7 +9,7 @@ function generateSampleSeries(): ProjectionRow[] {
 
   for (let i = 0; i <= totalDays; i++) {
     const date = new Date(start);
-    date.setDate(date.getDate() + i);
+    date.setUTCDate(date.getUTCDate() + i);
     const dateStr = date.toISOString().slice(0, 10);
 
     const done = Math.min(10 + i * 1.3, 100);

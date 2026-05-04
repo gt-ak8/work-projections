@@ -143,7 +143,7 @@ export function parseRunOptions(
     observationStart = parseDate(raw.observationStart, "observation-start")
   } else {
     observationStart = new Date(observationEnd)
-    observationStart.setUTCDate(observationStart.getUTCDate() - 14)
+    observationStart.setUTCDate(observationStart.getUTCDate() - 21)
   }
 
   const defaultEffort = raw.defaultEffort ? Number(raw.defaultEffort) : 1

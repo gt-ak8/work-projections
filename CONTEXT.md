@@ -25,7 +25,7 @@ The full date range `[start, end]` shown in the projection chart. Daily values a
 _Avoid_: range, period, timespan.
 
 **Observation window**:
-A subset of the **display window**, in the past, used to fit the regressions. Default: last 14 days ending today. Independent of the **display window**.
+A subset of the **display window**, in the past, used to fit the regressions. Default: last 21 days ending today. Independent of the **display window**.
 _Avoid_: training window, fitting range.
 
 **Engine**:
