@@ -1,12 +1,7 @@
-import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { nullIntersectionProjection, outOfViewIntersectionProjection, pastIntersectionProjection, sampleProjection } from "./fixtures.ts";
 import { renderViewer } from "./viewer.ts";
-import {
-  sampleProjection,
-  pastIntersectionProjection,
-  outOfViewIntersectionProjection,
-  nullIntersectionProjection,
-} from "./fixtures.ts";
 
 describe("renderViewer", () => {
   it("returns a complete HTML document", () => {
@@ -26,9 +21,7 @@ describe("renderViewer", () => {
 
   it("inlines projection data in a script tag", () => {
     const html = renderViewer(sampleProjection);
-    expect(
-      html.includes("<script>") || html.includes('<script type=')
-    ).toBe(true);
+    expect(html.includes("<script>") || html.includes("<script type=")).toBe(true);
     expect(html.includes("doneEffort")).toBe(true);
     expect(html.includes("2026-03-15")).toBe(true);
   });
@@ -60,20 +53,14 @@ describe("renderViewer", () => {
 
   it("renders warning banner when intersection is in the past", () => {
     const html = renderViewer(pastIntersectionProjection);
-    expect(
-      html.includes("warning") || html.includes("Warning")
-    ).toBe(true);
-    expect(
-      html.includes("past") || html.includes("Past")
-    ).toBe(true);
+    expect(html.includes("warning") || html.includes("Warning")).toBe(true);
+    expect(html.includes("past") || html.includes("Past")).toBe(true);
   });
 
   it("handles null intersection gracefully", () => {
     const html = renderViewer(nullIntersectionProjection);
     expect(html.includes("<!doctype html>")).toBe(true);
-    expect(
-      html.includes("No intersection") || html.includes("no intersection") || html.includes("N/A")
-    ).toBe(true);
+    expect(html.includes("No intersection") || html.includes("no intersection") || html.includes("N/A")).toBe(true);
   });
 
   it("populates metadata banner from projection", () => {
@@ -96,10 +83,7 @@ describe("renderViewer", () => {
 
   it("snapshot test: rendered HTML matches saved snapshot", () => {
     const html = renderViewer(sampleProjection);
-    const snapshotPath = new URL(
-      "./__snapshots__/viewer.snap.html",
-      import.meta.url
-    );
+    const snapshotPath = new URL("./__snapshots__/viewer.snap.html", import.meta.url);
     const expected = readFileSync(snapshotPath, "utf-8");
     expect(html).toBe(expected);
   });

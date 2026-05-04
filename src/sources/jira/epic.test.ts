@@ -1,41 +1,41 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
-import { JiraEpicSource } from "./epic.ts"
-import { makeSearchResponse, jiraIssue } from "./jira-test-helpers.ts"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { JiraEpicSource } from "./epic.ts";
+import { jiraIssue, makeSearchResponse } from "./jira-test-helpers.ts";
 
 const epicConfig = {
   baseUrl: "https://acme.atlassian.net",
   email: "alice@acme.com",
   token: "secret-token",
-}
+};
 
 describe("JiraEpicSource", () => {
-  let fetchSpy: ReturnType<typeof vi.fn>
+  let fetchSpy: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
-    fetchSpy = vi.fn()
-    vi.stubGlobal("fetch", fetchSpy)
-  })
+    fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+  });
 
   afterEach(() => {
-    vi.unstubAllGlobals()
-  })
+    vi.unstubAllGlobals();
+  });
 
   it("returns a ForecastSource with a fetch method", () => {
-    const source = JiraEpicSource("PROJ-42", epicConfig)
-    expect(typeof source.fetch).toBe("function")
-  })
+    const source = JiraEpicSource("PROJ-42", epicConfig);
+    expect(typeof source.fetch).toBe("function");
+  });
 
   it("fetches issues with JQL parent = <epicKey>", async () => {
     fetchSpy.mockResolvedValueOnce({
       ok: true,
       json: async () => makeSearchResponse([jiraIssue("PROJ-1")]),
-    })
+    });
 
-    await JiraEpicSource("PROJ-42", epicConfig).fetch()
+    await JiraEpicSource("PROJ-42", epicConfig).fetch();
 
-    const body = JSON.parse(fetchSpy.mock.calls[0]![1].body)
-    expect(body.jql).toBe("parent = PROJ-42")
-  })
+    const body = JSON.parse(fetchSpy.mock.calls[0]?.[1].body);
+    expect(body.jql).toBe("parent = PROJ-42");
+  });
 
   it("maps Jira issues to WorkItems via jira-mapper", async () => {
     fetchSpy.mockResolvedValueOnce({
@@ -51,11 +51,11 @@ describe("JiraEpicSource", () => {
             customfield_10024: 5,
           }),
         ]),
-    })
+    });
 
-    const snapshot = await JiraEpicSource("PROJ-42", epicConfig).fetch()
+    const snapshot = await JiraEpicSource("PROJ-42", epicConfig).fetch();
 
-    expect(snapshot.items).toHaveLength(1)
+    expect(snapshot.items).toHaveLength(1);
     expect(snapshot.items[0]).toEqual({
       id: "PROJ-1",
       createdAt: new Date("2025-01-10T08:00:00.000+0000"),
@@ -64,26 +64,26 @@ describe("JiraEpicSource", () => {
       type: "Story",
       labels: ["backend"],
       effort: 5,
-    })
-  })
+    });
+  });
 
   it("returns correct snapshot metadata", async () => {
     fetchSpy.mockResolvedValueOnce({
       ok: true,
       json: async () => makeSearchResponse([jiraIssue("PROJ-1")]),
-    })
+    });
 
-    const snapshot = await JiraEpicSource("PROJ-42", epicConfig).fetch()
+    const snapshot = await JiraEpicSource("PROJ-42", epicConfig).fetch();
 
-    expect(snapshot.version).toBe("v1")
-    expect(snapshot.fetchedAt).toBeInstanceOf(Date)
+    expect(snapshot.version).toBe("v1");
+    expect(snapshot.fetchedAt).toBeInstanceOf(Date);
     expect(snapshot.source).toEqual({
       type: "jira-epic",
       epicKey: "PROJ-42",
       jiraInstance: "https://acme.atlassian.net",
       effortFieldId: "customfield_10024",
-    })
-  })
+    });
+  });
 
   it("uses custom effortFieldId when provided", async () => {
     fetchSpy.mockResolvedValueOnce({
@@ -95,16 +95,16 @@ describe("JiraEpicSource", () => {
             customfield_99999: 13,
           }),
         ]),
-    })
+    });
 
     const snapshot = await JiraEpicSource("PROJ-42", {
       ...epicConfig,
       effortFieldId: "customfield_99999",
-    }).fetch()
+    }).fetch();
 
-    expect(snapshot.items[0]!.effort).toBe(13)
-    expect(snapshot.source.effortFieldId).toBe("customfield_99999")
-  })
+    expect(snapshot.items[0]?.effort).toBe(13);
+    expect(snapshot.source.effortFieldId).toBe("customfield_99999");
+  });
 
   it("paginates and collects all issues", async () => {
     fetchSpy
@@ -118,43 +118,39 @@ describe("JiraEpicSource", () => {
       .mockResolvedValueOnce({
         ok: true,
         json: async () => makeSearchResponse([jiraIssue("PROJ-3")]),
-      })
+      });
 
-    const snapshot = await JiraEpicSource("PROJ-42", epicConfig).fetch()
+    const snapshot = await JiraEpicSource("PROJ-42", epicConfig).fetch();
 
-    expect(snapshot.items).toHaveLength(3)
-    expect(snapshot.items.map((i) => i.id)).toEqual([
-      "PROJ-1",
-      "PROJ-2",
-      "PROJ-3",
-    ])
-  })
+    expect(snapshot.items).toHaveLength(3);
+    expect(snapshot.items.map((i) => i.id)).toEqual(["PROJ-1", "PROJ-2", "PROJ-3"]);
+  });
 
   it("returns empty items array when epic has no children", async () => {
     fetchSpy.mockResolvedValueOnce({
       ok: true,
       json: async () => makeSearchResponse([]),
-    })
+    });
 
-    const snapshot = await JiraEpicSource("PROJ-42", epicConfig).fetch()
+    const snapshot = await JiraEpicSource("PROJ-42", epicConfig).fetch();
 
-    expect(snapshot.items).toEqual([])
-  })
+    expect(snapshot.items).toEqual([]);
+  });
 
   it("requests the fields needed by jira-mapper", async () => {
     fetchSpy.mockResolvedValueOnce({
       ok: true,
       json: async () => makeSearchResponse([]),
-    })
+    });
 
-    await JiraEpicSource("PROJ-42", epicConfig).fetch()
+    await JiraEpicSource("PROJ-42", epicConfig).fetch();
 
-    const body = JSON.parse(fetchSpy.mock.calls[0]![1].body)
-    expect(body.fields).toContain("created")
-    expect(body.fields).toContain("resolutiondate")
-    expect(body.fields).toContain("status")
-    expect(body.fields).toContain("issuetype")
-    expect(body.fields).toContain("labels")
-    expect(body.fields).toContain("customfield_10024")
-  })
-})
+    const body = JSON.parse(fetchSpy.mock.calls[0]?.[1].body);
+    expect(body.fields).toContain("created");
+    expect(body.fields).toContain("resolutiondate");
+    expect(body.fields).toContain("status");
+    expect(body.fields).toContain("issuetype");
+    expect(body.fields).toContain("labels");
+    expect(body.fields).toContain("customfield_10024");
+  });
+});

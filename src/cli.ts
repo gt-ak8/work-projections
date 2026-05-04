@@ -1,19 +1,16 @@
 #!/usr/bin/env node
-import { Command } from "commander"
-import { readSnapshot } from "./sources/snapshot/snapshot.ts"
-import { runForecast, type ForecastSource } from "./run-forecast.ts"
-import { parseRunOptions } from "./cli/parse-options.ts"
-import { JiraEpicSource } from "./sources/jira/epic.ts"
-import { readConfig, resolveConfigPath } from "./config/config.ts"
-import { runSetup, createTtyPrompter } from "./cli/setup.ts"
-import { openViewer } from "./cli/view.ts"
+import { Command } from "commander";
+import { parseRunOptions } from "./cli/parse-options.ts";
+import { createTtyPrompter, runSetup } from "./cli/setup.ts";
+import { openViewer } from "./cli/view.ts";
+import { readConfig, resolveConfigPath } from "./config/config.ts";
+import { type ForecastSource, runForecast } from "./run-forecast.ts";
+import { JiraEpicSource } from "./sources/jira/epic.ts";
+import { readSnapshot } from "./sources/snapshot/snapshot.ts";
 
-const program = new Command()
+const program = new Command();
 
-program
-  .name("forecast")
-  .description("Work projection CLI — estimate when a body of work will be done")
-  .version("0.1.0")
+program.name("forecast").description("Work projection CLI — estimate when a body of work will be done").version("0.1.0");
 
 program
   .command("run")
@@ -37,18 +34,14 @@ program
   .option("--dry-run", "print resolved options and exit without running")
   .action(async (rawOpts) => {
     try {
-      const configPath = resolveConfigPath(
-        process.env.XDG_CONFIG_HOME,
-        process.env.HOME,
-      )
-      const config = await readConfig(configPath)
-      const opts = parseRunOptions(rawOpts, process.env, config)
+      const configPath = resolveConfigPath(process.env.XDG_CONFIG_HOME, process.env.HOME);
+      const config = await readConfig(configPath);
+      const opts = parseRunOptions(rawOpts, process.env, config);
 
       if (opts.dryRun) {
         const summary = {
-          source: opts.source.kind === "snapshot"
-            ? { kind: opts.source.kind, path: opts.source.path }
-            : { kind: opts.source.kind, epicKey: opts.source.epicKey, baseUrl: opts.source.jiraConfig.baseUrl },
+          source:
+            opts.source.kind === "snapshot" ? { kind: opts.source.kind, path: opts.source.path } : { kind: opts.source.kind, epicKey: opts.source.epicKey, baseUrl: opts.source.jiraConfig.baseUrl },
           displayWindow: {
             start: opts.displayWindow.start.toISOString().slice(0, 10),
             end: opts.displayWindow.end.toISOString().slice(0, 10),
@@ -61,17 +54,17 @@ program
           filters: opts.filters,
           outDir: opts.outDir ?? "./projections",
           label: opts.label,
-        }
-        process.stdout.write(JSON.stringify(summary, null, 2) + "\n")
-        return
+        };
+        process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
+        return;
       }
 
-      const src = opts.source
-      let source: ForecastSource
+      const src = opts.source;
+      let source: ForecastSource;
       if (src.kind === "snapshot") {
-        source = { fetch: () => readSnapshot(src.path) }
+        source = { fetch: () => readSnapshot(src.path) };
       } else {
-        source = JiraEpicSource(src.epicKey, src.jiraConfig)
+        source = JiraEpicSource(src.epicKey, src.jiraConfig);
       }
 
       const result = await runForecast({
@@ -82,48 +75,48 @@ program
         filters: opts.filters,
         outDir: opts.outDir,
         label: opts.label,
-      })
+      });
 
-      process.stdout.write(result.runDir + "\n")
+      process.stdout.write(`${result.runDir}\n`);
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error)
-      process.stderr.write(`Error: ${message}\n`)
-      process.exitCode = 1
+      const message = error instanceof Error ? error.message : String(error);
+      process.stderr.write(`Error: ${message}\n`);
+      process.exitCode = 1;
     }
-  })
+  });
 
 program
   .command("setup")
   .description("Interactively configure Jira credentials")
   .action(async () => {
     try {
-      const prompter = createTtyPrompter()
+      const prompter = createTtyPrompter();
       await runSetup(
         prompter,
         {
           XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
           HOME: process.env.HOME,
         },
-        (msg) => process.stderr.write(msg + "\n"),
-      )
+        (msg) => process.stderr.write(`${msg}\n`),
+      );
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error)
-      process.stderr.write(`Error: ${message}\n`)
-      process.exitCode = 1
+      const message = error instanceof Error ? error.message : String(error);
+      process.stderr.write(`Error: ${message}\n`);
+      process.exitCode = 1;
     }
-  })
+  });
 
 program
   .command("view <run-dir>")
   .description("Open a run's viewer.html in the default browser")
   .action(async (runDir: string) => {
     try {
-      await openViewer(runDir)
+      await openViewer(runDir);
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error)
-      process.stderr.write(`Error: ${message}\n`)
-      process.exitCode = 1
+      const message = error instanceof Error ? error.message : String(error);
+      process.stderr.write(`Error: ${message}\n`);
+      process.exitCode = 1;
     }
-  })
+  });
 
-program.parse()
+program.parse();

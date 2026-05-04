@@ -1,6 +1,4 @@
-export type IntersectionFlags =
-  | "intersection_in_past"
-  | "intersection_out_of_view";
+export type IntersectionFlags = "intersection_in_past" | "intersection_out_of_view";
 
 export type Intersection = {
   date: string;

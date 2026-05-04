@@ -40,18 +40,12 @@ export function renderViewer(projection: Projection): string {
         ? `${intersection.date} · ${intersection.effort} pts (out of view)`
         : `${intersection.date} · ${intersection.effort} pts`;
 
-  const intersectionTone = !intersection
-    ? "muted"
-    : intersectionInPast
-      ? "warn"
-      : intersectionOutOfView
-        ? "muted"
-        : "ok";
+  const intersectionTone = !intersection ? "muted" : intersectionInPast ? "warn" : intersectionOutOfView ? "muted" : "ok";
 
   const filterText = filterSummary || "none";
 
   const warningBanner = intersectionInPast
-    ? `<div class="banner banner--warn"><strong>Warning</strong> intersection in past (${escapeHtml(intersection!.date)}) — data may be suspicious or observation window unrepresentative.</div>\n  `
+    ? `<div class="banner banner--warn"><strong>Warning</strong> intersection in past (${escapeHtml(intersection?.date ?? "")}) — data may be suspicious or observation window unrepresentative.</div>\n  `
     : "";
 
   return `<!doctype html>
@@ -492,23 +486,17 @@ function formatSource(source: Projection["source"]): SourceParts {
 
 function formatFilters(filters: Projection["filters"]): string {
   if (filters.length === 0) return "";
-  return filters
-    .map((f) => `${f.dimension}: ${f.excluded.join(", ")}`)
-    .join("; ");
+  return filters.map((f) => `${f.dimension}: ${f.excluded.join(", ")}`).join("; ");
 }
 
 function formatComputedAt(iso: string): string {
-  return iso.slice(0, 16).replace("T", " ") + " UTC";
+  return `${iso.slice(0, 16).replace("T", " ")} UTC`;
 }
 
 function dateToUnixSeconds(dateStr: string): number {
-  return new Date(dateStr + "T00:00:00Z").getTime() / 1000;
+  return new Date(`${dateStr}T00:00:00Z`).getTime() / 1000;
 }
 
 function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+  return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
