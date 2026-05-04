@@ -69,18 +69,18 @@
     font-weight: 600;
     font-size: 26px;
     letter-spacing: -0.025em;
-    line-height: 1.1;
+    line-height: 1.15;
     color: var(--ink);
     word-break: break-word;
   }
-  .header__subtitle {
-    margin-top: 6px;
-    font-family: "Geist", sans-serif;
+  .header__title-sep {
+    margin: 0 10px;
+    color: var(--muted-soft);
+    font-weight: 400;
+  }
+  .header__title-name {
     font-weight: 500;
-    font-size: 16px;
-    line-height: 1.3;
     color: var(--ink-soft);
-    word-break: break-word;
   }
   .header__right {
     display: flex; flex-direction: column; gap: 4px;
@@ -234,8 +234,9 @@
         <span class="pill">jira-epic</span>
         <span class="pill pill--soft">https://acme.atlassian.net</span>
       </div>
-      <h1 class="header__title">PROJ-100</h1>
-      <div class="header__subtitle">Migrate billing to event-driven pipeline</div>
+      <h1 class="header__title">
+        <span class="header__title-id">PROJ-100</span><span class="header__title-sep" aria-hidden="true">·</span><span class="header__title-name">Migrate billing to event-driven pipeline</span>
+      </h1>
     </div>
     <div class="header__right">
       <span class="header__intersection-label">Projected completion</span>
@@ -291,9 +292,9 @@
           ctx.stroke();
           if (label) {
             ctx.fillStyle = color;
-            ctx.font = "500 13px 'Geist Mono', ui-monospace, monospace";
+            ctx.font = "600 20px 'Geist Mono', ui-monospace, monospace";
             ctx.textAlign = "center";
-            ctx.fillText(label, cx, u.bbox.top - 8);
+            ctx.fillText(label, cx, u.bbox.top - 12);
           }
           ctx.restore();
         }]
@@ -322,10 +323,15 @@
           ctx.strokeStyle = "#fff";
           ctx.lineWidth = 1.5;
           ctx.stroke();
-          ctx.fillStyle = "#dc2626";
-          ctx.font = "600 13px 'Geist Mono', ui-monospace, monospace";
+          ctx.font = "600 20px 'Geist Mono', ui-monospace, monospace";
           ctx.textAlign = "left";
-          ctx.fillText(dateLabel + "  ·  " + effort + " pts", cx + 12, cy - 10);
+          var labelText = dateLabel + "  ·  " + effort + " pts";
+          ctx.lineWidth = 5;
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.95)";
+          ctx.lineJoin = "round";
+          ctx.strokeText(labelText, cx + 14, cy - 14);
+          ctx.fillStyle = "#dc2626";
+          ctx.fillText(labelText, cx + 14, cy - 14);
           ctx.restore();
         }]
       }
