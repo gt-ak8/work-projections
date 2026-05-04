@@ -40,12 +40,16 @@ _Avoid_: completed/remaining/scope (use the explicit names).
 The point where the **done trend** line meets the **total trend** line — the estimated completion date. May be `null` when the lines are parallel or diverge.
 _Avoid_: ETA, completion point, finish line (use "intersection" in artifacts; "estimated completion date" in user-facing prose).
 
+**Projection**:
+The artifact produced by a **run** — a JSON file (`projection.json`) containing the run's inputs (source, **display window**, **observation window**, filters, default effort), the daily **done/total/todo effort** series with the regression trends, and the **intersection**. Self-contained: it is everything the **viewer** needs to render the chart.
+_Avoid_: result, output, report (use "projection" for the artifact; "running a forecast" for the act of computing).
+
 **Run**:
 A single execution of `forecast run`. Produces a self-contained **run directory** under `./projections/<YYYY-MM-DD_HH-MM-SS>[_<label>]/`.
 _Avoid_: execution, invocation.
 
 **Run directory**:
-The folder produced by a **run**, containing `snapshot.json`, `run.json`, `projection.csv`, and `viewer.html`. Portable: zip it and a teammate can open the chart offline (modulo CDN for uPlot).
+The folder produced by a **run**, containing `snapshot.json`, `projection.json`, and `viewer.html`. Portable: zip it and a teammate can open the chart offline (modulo CDN for uPlot).
 _Avoid_: output dir, results folder.
 
 ## Relationships
@@ -53,7 +57,7 @@ _Avoid_: output dir, results folder.
 - A **source** produces zero or more **work items**.
 - The classifier applies a chain of **filters** to a list of **work items** and yields the engine input.
 - The **engine** consumes filtered **work items** + a **display window** + an **observation window** and produces the **done effort**, **total effort**, **todo effort** series, two regressions, and an **intersection** (or `null`).
-- A **run** writes a **snapshot**, a `run.json`, a `projection.csv`, and a `viewer.html` into a **run directory**.
+- A **run** writes a **snapshot**, a **projection** (`projection.json`), and a `viewer.html` into a **run directory**.
 - A **snapshot** can itself be a **source** (replay without re-fetching Jira).
 
 ## Example dialogue
@@ -69,5 +73,5 @@ _Avoid_: output dir, results folder.
 ## Flagged ambiguities
 
 - "Done" was ambiguous early in design — could have meant "ticket has status Done" or "ticket has a `resolvedAt` timestamp". Resolved: in this project, **done effort** is computed from `resolvedAt`, not status. Status is available on **work items** for filtering only.
-- "Projection" can mean either the act of computing or the artifact. We use it for the *artifact* — the output of a **run**. The act is "running a forecast".
+- "Projection" can mean either the act of computing or the artifact. We use it for the *artifact* — the JSON file produced by a **run** (see the **Projection** entry above). The act is "running a forecast".
 - "Throughput" is a term from agile forecasting we deliberately avoid in artifacts. The engine speaks in **done effort** and its slope; "throughput" appears only in user-facing prose when explaining what the slope represents.

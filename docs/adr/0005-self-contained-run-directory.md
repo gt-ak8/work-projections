@@ -1,6 +1,6 @@
 # Each run produces a self-contained, timestamped run directory
 
-Every `forecast run` creates `./projections/<YYYY-MM-DD_HH-MM-SS>[_<label>]/` containing four files: `snapshot.json` (source data), `run.json` (run config + intersection), `projection.csv` (daily series), and `viewer.html` (interactive chart, data inlined). Nothing is written elsewhere; nothing in the directory references a path outside it.
+Every `forecast run` creates `./projections/<YYYY-MM-DD_HH-MM-SS>[_<label>]/` containing three files: `snapshot.json` (source data), `projection.json` (the **projection** — run config, daily series with regression trends, and intersection; everything the viewer needs to render the chart), and `viewer.html` (interactive chart, data inlined from the projection at write time). Nothing is written elsewhere; nothing in the directory references a path outside it.
 
 ## Why
 
