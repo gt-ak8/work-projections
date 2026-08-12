@@ -26,6 +26,7 @@ type RawRunOptions = {
   snapshot?: string;
   epic?: string;
   jiraBaseUrl?: string;
+  jiraCloudId?: string;
   jiraEmail?: string;
   jiraToken?: string;
   effortFieldId?: string;
@@ -77,6 +78,7 @@ function parseSource(raw: RawRunOptions, env: Record<string, string | undefined>
   }
 
   const baseUrl = resolveAuth(raw.jiraBaseUrl, env.JIRA_BASE_URL, config?.jiraBaseUrl, "jira-base-url", "JIRA_BASE_URL");
+  const cloudId = raw.jiraCloudId ?? env.JIRA_CLOUD_ID ?? config?.jiraCloudId;
   const email = resolveAuth(raw.jiraEmail, env.JIRA_EMAIL, config?.jiraEmail, "jira-email", "JIRA_EMAIL");
   const token = resolveAuth(raw.jiraToken, env.JIRA_TOKEN, config?.jiraToken, "jira-token", "JIRA_TOKEN");
 
@@ -85,6 +87,7 @@ function parseSource(raw: RawRunOptions, env: Record<string, string | undefined>
     epicKey: raw.epic as string,
     jiraConfig: {
       baseUrl,
+      ...(cloudId ? { cloudId } : {}),
       email,
       token,
       effortFieldId: raw.effortFieldId ?? DEFAULT_EFFORT_FIELD_ID,

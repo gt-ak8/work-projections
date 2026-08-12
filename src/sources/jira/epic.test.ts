@@ -4,6 +4,7 @@ import { jiraIssue, makeSearchResponse } from "./jira-test-helpers.ts";
 
 const epicConfig = {
   baseUrl: "https://acme.atlassian.net",
+  cloudId: "acme-cloud-id",
   email: "alice@acme.com",
   token: "secret-token",
 };

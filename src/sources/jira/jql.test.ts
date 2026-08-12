@@ -4,6 +4,7 @@ import { JiraJqlSource } from "./jql.ts";
 
 const jiraConfig = {
   baseUrl: "https://acme.atlassian.net",
+  cloudId: "acme-cloud-id",
   email: "alice@acme.com",
   token: "secret-token",
 };
