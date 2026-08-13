@@ -3,6 +3,7 @@ import { type JiraConfig, jiraSearch } from "./http.ts";
 
 const config: JiraConfig = {
   baseUrl: "https://acme.atlassian.net",
+  cloudId: "acme-cloud-id",
   email: "alice@acme.com",
   token: "secret-token",
 };
@@ -55,7 +56,7 @@ describe("jiraSearch", () => {
     expect(opts.headers.Authorization).toBe(`Basic ${expectedAuth}`);
   });
 
-  it("sends POST to /rest/api/3/search/jql with JQL in body", async () => {
+  it("sends POST to the api.atlassian.com gateway with JQL in body", async () => {
     fetchSpy.mockResolvedValueOnce({
       ok: true,
       json: async () => makeSearchResponse([]),
@@ -64,7 +65,7 @@ describe("jiraSearch", () => {
     await jiraSearch(config, "parent = PROJ-1");
 
     const [url, opts] = fetchSpy.mock.calls[0]!;
-    expect(url).toBe("https://acme.atlassian.net/rest/api/3/search/jql");
+    expect(url).toBe("https://api.atlassian.com/ex/jira/acme-cloud-id/rest/api/3/search/jql");
     expect(opts.method).toBe("POST");
     const body = JSON.parse(opts.body);
     expect(body.jql).toBe("parent = PROJ-1");
@@ -179,15 +180,15 @@ describe("jiraSearch", () => {
     expect(opts.headers["Content-Type"]).toBe("application/json");
   });
 
-  it("strips trailing slash from baseUrl", async () => {
+  it("builds the request URL from cloudId regardless of baseUrl", async () => {
     fetchSpy.mockResolvedValueOnce({
       ok: true,
       json: async () => makeSearchResponse([]),
     });
 
-    await jiraSearch({ ...config, baseUrl: "https://acme.atlassian.net/" }, "parent = PROJ-1");
+    await jiraSearch({ ...config, baseUrl: "https://acme.atlassian.net/", cloudId: "other-cloud-id" }, "parent = PROJ-1");
 
     const [url] = fetchSpy.mock.calls[0]!;
-    expect(url).toBe("https://acme.atlassian.net/rest/api/3/search/jql");
+    expect(url).toBe("https://api.atlassian.com/ex/jira/other-cloud-id/rest/api/3/search/jql");
   });
 });

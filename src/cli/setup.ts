@@ -64,12 +64,17 @@ export async function runSetup(prompter: Prompter, env: { XDG_CONFIG_HOME?: stri
   }
 
   const jiraBaseUrl = await prompter.prompt("Jira base URL", existing?.jiraBaseUrl ?? "");
+  const jiraCloudId = await prompter.prompt(
+    "Jira Cloud ID (optional — only needed if your Jira credential is scope-restricted; find yours at <base-url>/_edge/tenant_info)",
+    existing?.jiraCloudId ?? "",
+  );
   const jiraEmail = await prompter.prompt("Jira email", existing?.jiraEmail ?? "");
   const jiraToken = await prompter.promptSecret("Jira API token");
 
   const config: ForecastConfig = {
     version: "v1",
     jiraBaseUrl,
+    ...(jiraCloudId ? { jiraCloudId } : {}),
     jiraEmail,
     jiraToken: jiraToken || existing?.jiraToken || "",
   };

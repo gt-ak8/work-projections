@@ -28,6 +28,7 @@ program
   .option("--out <dir>", "output directory for run artifacts")
   .option("--label <label>", "human-readable label for the run directory")
   .option("--jira-base-url <url>", "Jira instance base URL")
+  .option("--jira-cloud-id <id>", "Jira Cloud ID (optional; needed only for API tokens with scopes — find yours at <base-url>/_edge/tenant_info)")
   .option("--jira-email <email>", "Jira account email")
   .option("--jira-token <token>", "Jira API token")
   .option("--effort-field-id <id>", "Jira custom field ID for effort/story points")
@@ -41,7 +42,9 @@ program
       if (opts.dryRun) {
         const summary = {
           source:
-            opts.source.kind === "snapshot" ? { kind: opts.source.kind, path: opts.source.path } : { kind: opts.source.kind, epicKey: opts.source.epicKey, baseUrl: opts.source.jiraConfig.baseUrl },
+            opts.source.kind === "snapshot"
+              ? { kind: opts.source.kind, path: opts.source.path }
+              : { kind: opts.source.kind, epicKey: opts.source.epicKey, baseUrl: opts.source.jiraConfig.baseUrl, cloudId: opts.source.jiraConfig.cloudId },
           displayWindow: {
             start: opts.displayWindow.start.toISOString().slice(0, 10),
             end: opts.displayWindow.end.toISOString().slice(0, 10),

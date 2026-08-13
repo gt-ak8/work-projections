@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 export type ForecastConfig = {
   version: "v1";
   jiraBaseUrl: string;
+  jiraCloudId?: string;
   jiraEmail: string;
   jiraToken: string;
 };
@@ -51,9 +52,14 @@ export async function readConfig(configPath: string): Promise<ForecastConfig | n
     throw new Error(`Invalid config at ${configPath}: missing required fields (jiraBaseUrl, jiraEmail, jiraToken)`);
   }
 
+  if (obj.jiraCloudId !== undefined && typeof obj.jiraCloudId !== "string") {
+    throw new Error(`Invalid config at ${configPath}: jiraCloudId must be a string`);
+  }
+
   return {
     version: "v1",
     jiraBaseUrl: obj.jiraBaseUrl,
+    ...(obj.jiraCloudId !== undefined ? { jiraCloudId: obj.jiraCloudId } : {}),
     jiraEmail: obj.jiraEmail,
     jiraToken: obj.jiraToken,
   };
